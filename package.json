@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "serve": "bun run src/app.js",
-    "dbtest": "cd src && bunx sequelize-cli db:migrate:undo:all && bunx sequelize-cli db:migrate && bunx sequelize-cli db:seed:all"
+    "dev": "node src/app.js",
+    "dbtest": "cd src && npx sequelize-cli db:migrate:undo:all && npx sequelize-cli db:migrate && npx sequelize-cli db:seed:all"
   },
   "keywords": [],
   "author": "",

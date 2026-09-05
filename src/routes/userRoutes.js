@@ -8,6 +8,7 @@ const userController = require('../controllers/userController')
 
 router.post('/register', userController.register)
 router.post('/login', userController.login)
+router.post('/registerAdmin', userController.addAdmin)
 
 router.get('/getAllUser', verifyToken, userController.getAllUsers)
 router.put('/changeStatus/:idUser', verifyToken, userController.updateStatus)
