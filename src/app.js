@@ -12,6 +12,7 @@ require('dotenv').config({
 })
 
 const userRoutes = require('./routes/userRoutes')
+const oauthRoutes = require('./routes/oauthRoutes')
 const roleRoutes = require('./routes/roleRoutes')
 const dataLabRoutes = require('./routes/dataLabRoutes')
 const praktikumRoutes = require('./routes/praktikumRoutes')
@@ -27,6 +28,7 @@ app.use(express.static(path.join(__dirname, '..', 'public')))
 app.use(helmet())
 
 // USER
+app.use('/auth/oauth', oauthRoutes)
 app.use('/auth', userRoutes)
 
 // ROLE

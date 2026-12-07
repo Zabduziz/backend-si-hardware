@@ -8,7 +8,7 @@ A RESTful API backend for managing computer hardware laboratories, inventory, an
 * **Framework:** Express.js
 * **Database:** PostgreSQL
 * **ORM:** Sequelize
-* **Authentication:** JWT & Bcrypt
+* **Authentication:** JWT, Bcrypt & Google OAuth (unikom.ac.id)
 * **Containerization:** Docker
 
 ## Prerequisites

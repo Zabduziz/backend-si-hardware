@@ -35,12 +35,22 @@ module.exports = (sequelize, DataTypes) => {
         },
         nim: {
             type: DataTypes.STRING,
-            allowNull: false,
+            allowNull: true,
             unique: true
         },
         password: {
             type: DataTypes.STRING,
-            allowNull: false
+            allowNull: true
+        },
+        authProvider: {
+            type: DataTypes.STRING,
+            allowNull: false,
+            defaultValue: 'local'
+        },
+        googleSub: {
+            type: DataTypes.STRING,
+            allowNull: true,
+            unique: true
         },
         isActive: {
             type: DataTypes.BOOLEAN,

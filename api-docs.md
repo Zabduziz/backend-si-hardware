@@ -64,6 +64,23 @@ Authorization: Bearer <token>
   }
   ```
 
+### Login with Google (UNIKOM Workspace)
+- **GET** `/auth/oauth/google`
+- **Auth Required**: No
+- **Description**: Redirects the browser to Google's consent screen. Only `unikom.ac.id` accounts (including `mahasiswa.`, `dosen.`, and `tendik.` subdomains) are accepted. Open this URL in the browser (window navigation), not via `fetch`.
+- **Response**: `302` redirect to Google.
+
+- **GET** `/auth/oauth/google/callback`
+- **Auth Required**: No
+- **Description**: Google redirects here after consent. New accounts are created with the `AST` (Assistant) role and activated automatically. Existing accounts keep their current role and activation status. If `OAUTH_SUCCESS_REDIRECT` is set, the result is redirected to `<OAUTH_SUCCESS_REDIRECT>#token=<jwt>` (or `#error=<code>`); otherwise the token is returned as JSON.
+- **Response (no `OAUTH_SUCCESS_REDIRECT`)**:
+  ```json
+  {
+    "message": "Login Successfully!",
+    "token": "string"
+  }
+  ```
+
 ### Get All Users
 - **GET** `/auth/getAllUser`
 - **Auth Required**: Yes (Admin only)
