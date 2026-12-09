@@ -1,5 +1,7 @@
+const path = require('path')
+
 require('dotenv').config({
-    path: "../.env"
+    path: path.resolve(__dirname, '..', '..', '.env')
 })
 module.exports = {
     "development": {

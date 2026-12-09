@@ -65,7 +65,9 @@ const register = async (req, res) => {
             password: hashedPassword
         })
 
-        res.status(201).json({ message: "User created successfully.", data: user })
+        const data = user.toJSON()
+        delete data.password
+        res.status(201).json({ message: "User created successfully.", data })
     } catch (e) {
         console.error(e)
         res.status(500).json({ message: e.message })
@@ -227,7 +229,9 @@ const addAdmin = async (req, res) => {
             password: hashedPassword
         })
 
-        res.status(201).json({ message: "User created successfully.", data: user })
+        const data = user.toJSON()
+        delete data.password
+        res.status(201).json({ message: "User created successfully.", data })
     } catch (e) {
         console.error(e)
         res.status(500).json({ message: e.message })

@@ -8,7 +8,7 @@ const app = express()
 const port = 3000
 
 require('dotenv').config({
-    path: "../.env"
+    path: path.resolve(__dirname, '..', '.env')
 })
 
 const userRoutes = require('./routes/userRoutes')
