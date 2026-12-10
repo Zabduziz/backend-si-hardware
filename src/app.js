@@ -21,6 +21,7 @@ const kelasRoutes = require('./routes/kelasRoutes')
 const kelasDosenRoutes = require('./routes/kelasDosenRoutes')
 const barangRoutes = require('./routes/barangRoutes')
 const ruangLabRoutes = require('./routes/ruangLabRoutes')
+const absenRoutes = require('./routes/absenRoutes')
 
 app.use(cors())
 app.use(bodyParser.json())
@@ -45,6 +46,9 @@ app.use('/datalab', dataLabRoutes)
 
 // ACTIVITY FOR ASSISTANT
 app.use('/praktikum', praktikumRoutes)
+
+// ABSENSI ASSISTANT
+app.use('/absen', absenRoutes)
 
 // DOSEN
 app.use('/dosen', dosenRoutes)

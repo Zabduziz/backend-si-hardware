@@ -639,6 +639,89 @@ Authorization: Bearer <token>
 
 ---
 
+## Absensi (Attendance) Endpoints
+
+### Isi Absensi
+- **POST** `/absen`
+- **Auth Required**: Yes (Assistant only)
+- **Description**: Mencatat absensi harian. Satu user hanya dapat absen sekali per hari (zona waktu WIB). `deskripsi` wajib diisi: kegiatan jika `Hadir`, alasan jika `Tidak Hadir`.
+- **Request Body**:
+  ```json
+  {
+    "status": "Hadir",
+    "deskripsi": "Merapikan lab R.609 dan mengecek alat praktikum"
+  }
+  ```
+  Nilai `status` hanya `Hadir` atau `Tidak Hadir`.
+- **Response**:
+  ```json
+  {
+    "message": "Absen berhasil dicatat.",
+    "data": {
+      "idAbsen": "number",
+      "idUser": "string",
+      "nama": "string",
+      "status": "Hadir",
+      "deskripsi": "string",
+      "tanggalAbsen": "YYYY-MM-DD",
+      "waktuAbsen": "ISO-8601"
+    }
+  }
+  ```
+- **Errors**:
+  - `400` status tidak valid atau deskripsi kosong/lebih dari 255 karakter.
+  - `403` bukan Assistant.
+  - `404` user tidak ditemukan.
+  - `409` sudah absen pada hari yang sama.
+
+### Get Rekap Absensi Sendiri
+- **GET** `/absen/me?bulan=12&tahun=2026`
+- **Auth Required**: Yes (Assistant only)
+- **Description**: Mengambil rekap absensi milik sendiri untuk satu bulan. Jika `bulan` dan `tahun` tidak diisi, memakai bulan berjalan WIB. Jika hanya salah satu diisi, mengembalikan `400`.
+- **Response**:
+  ```json
+  {
+    "message": "Rekap absensi berhasil diambil.",
+    "periode": { "bulan": 12, "tahun": 2026 },
+    "data": [
+      {
+        "idAbsen": "number",
+        "status": "Hadir",
+        "deskripsi": "string",
+        "tanggalAbsen": "YYYY-MM-DD",
+        "waktuAbsen": "ISO-8601"
+      }
+    ]
+  }
+  ```
+  Bulan tanpa data tetap mengembalikan `200` dengan `data: []`.
+
+### Get Rekap Absensi Seluruh Assistant
+- **GET** `/absen?bulan=12&tahun=2026`
+- **Auth Required**: Yes (Admin only)
+- **Description**: Mengambil seluruh record absensi assistant pada satu bulan. Hanya baris yang ada yang ditampilkan (hari tanpa record tidak dibuat otomatis).
+- **Response**:
+  ```json
+  {
+    "message": "Rekap absensi seluruh assistant berhasil diambil.",
+    "periode": { "bulan": 12, "tahun": 2026 },
+    "data": [
+      {
+        "idAbsen": "number",
+        "idUser": "string",
+        "nama": "string",
+        "nim": "string",
+        "status": "Tidak Hadir",
+        "deskripsi": "string",
+        "tanggalAbsen": "YYYY-MM-DD",
+        "waktuAbsen": "ISO-8601"
+      }
+    ]
+  }
+  ```
+
+---
+
 ## Dosen (Lecturer) Endpoints
 
 ### Get All Lecturers
