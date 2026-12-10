@@ -69,6 +69,20 @@ module.exports = (sequelize, DataTypes) => {
             onDelete: 'CASCADE',
             onUpdate: 'CASCADE'
         },
+        pertemuan: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+            validate: {
+                isInt: true,
+                min: 1,
+                max: 16
+            }
+        },
+        status_approval: {
+            type: DataTypes.ENUM('pending', 'approved', 'rejected'),
+            allowNull: false,
+            defaultValue: 'pending'
+        },
         tanggal: {
             type: DataTypes.DATEONLY,
             allowNull: false,

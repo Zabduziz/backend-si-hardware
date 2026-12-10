@@ -383,7 +383,7 @@ Authorization: Bearer <token>
 ### Add Activity Data
 - **POST** `/praktikum/addPraktikum/:idLab/:idPraktikum`
 - **Auth Required**: Yes
-- **Description**: Record an activity session
+- **Description**: Record an activity session. The record is created as `pending`; lab stock (`datalab-table`) is **not** changed here. Stock is applied only when an admin approves the activity (see Change Activity Approval Status).
 - **Content-Type**: `multipart/form-data`
 - **URL Parameters**:
   - `idLab`: Lab ID
@@ -394,6 +394,7 @@ Authorization: Bearer <token>
     "tanggal": "date",
     "idDosen": "string",
     "idKelas": "string",
+    "pertemuan": "number (1-16, wajib)",
     "waktu": "string",
     "tindakLanjut": "string",
     "photoPraktikum": "file (image)",
@@ -421,6 +422,8 @@ Authorization: Bearer <token>
       "idLab": "string",
       "idDosen": "string",
       "idKelas": "string",
+      "pertemuan": "number",
+      "status_approval": "pending | approved | rejected",
       "tanggal": "date",
       "waktu": "string",
       "tindakLanjut": "string",
@@ -440,6 +443,81 @@ Authorization: Bearer <token>
   }
   ```
 
+### Get Approval List
+- **GET** `/praktikum/getApprovalList?status=pending`
+- **Auth Required**: Yes (role `ADM`)
+- **Description**: Get activity records across all activity types for the admin approval screen, newest first. An empty list returns `200` with `data: []`.
+- **Query Parameters**:
+  - `status` (optional): `pending` | `approved` | `rejected`. Omit to get all.
+- **Response**:
+  ```json
+  {
+    "message": "Approval list successfully get!",
+    "data": [
+      {
+        "idHistory": "string",
+        "idUser": "string",
+        "idPraktikum": "string",
+        "idLab": "string",
+        "idDosen": "string",
+        "idKelas": "string",
+        "pertemuan": "number",
+        "status_approval": "pending | approved | rejected",
+        "tanggal": "date",
+        "waktu": "string",
+        "tindakLanjut": "string",
+        "ttd": "string",
+        "userModel": { "nama": "string" },
+        "dosenModel": { "namaDosen": "string" },
+        "kelasModel": { "namaKelas": "string" },
+        "tipePraktikumModel": { "namaPraktikum": "string" }
+      }
+    ]
+  }
+  ```
+- **Errors**:
+  - `400` — `status` is not `pending`/`approved`/`rejected`
+  - `403` — caller is not an admin
+
+### Change Activity Approval Status
+- **PUT** `/praktikum/changeStatusApproval/:idHistory`
+- **Auth Required**: Yes (role `ADM`)
+- **Description**: Approve or reject an activity that is still `pending`. A decided activity cannot be changed again. On `approved`, each detail's `jumlahRusak` is added to the matching `datalab-table` row; on `rejected`, stock is left untouched.
+- **URL Parameters**:
+  - `idHistory`: History record ID
+- **Body**:
+  ```json
+  {
+    "status_approval": "approved"
+  }
+  ```
+  Allowed values: `approved`, `rejected`.
+- **Response**:
+  ```json
+  {
+    "message": "Status approval berhasil diubah.",
+    "data": {
+      "idHistory": "string",
+      "idUser": "string",
+      "idPraktikum": "string",
+      "idLab": "string",
+      "idDosen": "string",
+      "idKelas": "string",
+      "pertemuan": "number",
+      "status_approval": "approved | rejected",
+      "tanggal": "date",
+      "waktu": "string",
+      "tindakLanjut": "string",
+      "ttd": "string"
+    }
+  }
+  ```
+- **Errors**:
+  - `400` — `status_approval` is not `approved`/`rejected`
+  - `403` — caller is not an admin
+  - `404` — `idHistory` not found
+  - `409` — activity already processed, or (on approve) current lab stock is insufficient for the recorded damage
+
 ### Get Activity History
 - **GET** `/praktikum/getPraktikumHistory/:idPraktikum`
 - **Auth Required**: No
@@ -458,6 +536,8 @@ Authorization: Bearer <token>
         "idLab": "string",
         "idDosen": "string",
         "idKelas": "string",
+        "pertemuan": "number",
+        "status_approval": "pending | approved | rejected",
         "tanggal": "date",
         "waktu": "string",
         "tindakLanjut": "string",
@@ -523,6 +603,8 @@ Authorization: Bearer <token>
         "idLab": "string",
         "idDosen": "string",
         "idKelas": "string",
+        "pertemuan": "number",
+        "status_approval": "pending | approved | rejected",
         "tanggal": "date",
         "waktu": "string",
         "tindakLanjut": "string",
@@ -535,7 +617,7 @@ Authorization: Bearer <token>
 ### Get Problem Reports
 - **GET** `/praktikum/viewProblem`
 - **Auth Required**: No
-- **Description**: Get all unresolved equipment problems
+- **Description**: Get all unresolved equipment problems from **approved** activities only (`pending`/`rejected` are excluded)
 - **Response**:
   ```json
   {

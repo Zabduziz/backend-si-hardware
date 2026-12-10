@@ -31,4 +31,7 @@ router.get('/getDetailHistory/:idHistory', praktikumController.getDetailHistory)
 router.get('/viewPraktikum', praktikumController.viewPraktikumByDate)
 router.get('/viewProblem', praktikumController.viewProblem)
 
+router.get('/getApprovalList', verifyToken, praktikumController.getApprovalList)
+router.put('/changeStatusApproval/:idHistory', verifyToken, praktikumController.changeStatusApproval)
+
 module.exports = router
