@@ -383,7 +383,7 @@ Authorization: Bearer <token>
 ### Add Activity Data
 - **POST** `/praktikum/addPraktikum/:idLab/:idPraktikum`
 - **Auth Required**: Yes
-- **Description**: Record an activity session. The record is created as `pending`; lab stock (`datalab-table`) is **not** changed here. Stock is applied only when an admin approves the activity (see Change Activity Approval Status).
+- **Description**: Record an activity session. The record is created as `pending`; lab stock (`datalab-table`) is **not** changed here. Stock is applied only when an admin approves the activity (see Change Activity Approval Status). `idKelasDosen` is required and is the only source of the academic period; `idDosen` and `idKelas` are derived from that row and only accepted if they match it.
 - **Content-Type**: `multipart/form-data`
 - **URL Parameters**:
   - `idLab`: Lab ID
@@ -392,8 +392,9 @@ Authorization: Bearer <token>
   ```json
   {
     "tanggal": "date",
-    "idDosen": "string",
-    "idKelas": "string",
+    "idKelasDosen": "number (wajib)",
+    "idDosen": "string (opsional, harus cocok dengan idKelasDosen)",
+    "idKelas": "string (opsional, harus cocok dengan idKelasDosen)",
     "pertemuan": "number (1-16, wajib)",
     "waktu": "string",
     "tindakLanjut": "string",
@@ -422,8 +423,11 @@ Authorization: Bearer <token>
       "idLab": "string",
       "idDosen": "string",
       "idKelas": "string",
+      "idKelasDosen": "number",
       "pertemuan": "number",
       "status_approval": "pending | approved | rejected",
+      "approvedBy": "string | null",
+      "approvedAt": "date | null",
       "tanggal": "date",
       "waktu": "string",
       "tindakLanjut": "string",
@@ -482,7 +486,7 @@ Authorization: Bearer <token>
 ### Change Activity Approval Status
 - **PUT** `/praktikum/changeStatusApproval/:idHistory`
 - **Auth Required**: Yes (role `ADM`)
-- **Description**: Approve or reject an activity that is still `pending`. A decided activity cannot be changed again. On `approved`, each detail's `jumlahRusak` is added to the matching `datalab-table` row; on `rejected`, stock is left untouched.
+- **Description**: Approve or reject an activity that is still `pending`. A decided activity cannot be changed again. On `approved`, each detail's `jumlahRusak` is added to the matching `datalab-table` row; on `rejected`, stock is left untouched. Approval also stamps `approvedBy` (admin from the token) and `approvedAt`, and creates the BAP entry implicitly: an assistant may only have **one** approved report per kelas-dosen per pertemuan.
 - **URL Parameters**:
   - `idHistory`: History record ID
 - **Body**:
@@ -516,7 +520,7 @@ Authorization: Bearer <token>
   - `400` — `status_approval` is not `approved`/`rejected`
   - `403` — caller is not an admin
   - `404` — `idHistory` not found
-  - `409` — activity already processed, or (on approve) current lab stock is insufficient for the recorded damage
+  - `409` — activity already processed, BAP for this pertemuan was already approved for the same assistant, or (on approve) current lab stock is insufficient for the recorded damage
 
 ### Get Activity History
 - **GET** `/praktikum/getPraktikumHistory/:idPraktikum`

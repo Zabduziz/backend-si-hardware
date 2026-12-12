@@ -53,6 +53,11 @@ const deleteKelasDosen = async (req, res) => {
             data: deleteKelasDosen
         })
     } catch (e) {
+        if (e.name === 'SequelizeForeignKeyConstraintError') {
+            return res.status(409).json({
+                message: "Kelas-dosen sudah dipakai laporan dan tidak bisa dihapus."
+            })
+        }
         console.error(e.message)
         res.status(500).json({ message: e.message })
     }

@@ -8,6 +8,8 @@ module.exports = (sequelize, DataTypes) => {
             this.belongsTo(models.ruangLabModel, { foreignKey: 'idLab' })
             this.belongsTo(models.dosenModel, { foreignKey: 'idDosen' })
             this.belongsTo(models.kelasModel, { foreignKey: 'idKelas' })
+            this.belongsTo(models.kelasDosenModel, { foreignKey: 'idKelasDosen' })
+            this.belongsTo(models.userModel, { foreignKey: 'approvedBy', as: 'approver' })
             this.hasMany(models.historyDetailModel, { foreignKey: 'idHistory' })
         }
     }
@@ -69,6 +71,16 @@ module.exports = (sequelize, DataTypes) => {
             onDelete: 'CASCADE',
             onUpdate: 'CASCADE'
         },
+        idKelasDosen: {
+            type: DataTypes.INTEGER,
+            allowNull: true,
+            references: {
+                model: 'kelasdosen-table',
+                key: 'idKelasDosen'
+            },
+            onDelete: 'RESTRICT',
+            onUpdate: 'CASCADE'
+        },
         pertemuan: {
             type: DataTypes.INTEGER,
             allowNull: false,
@@ -82,6 +94,20 @@ module.exports = (sequelize, DataTypes) => {
             type: DataTypes.ENUM('pending', 'approved', 'rejected'),
             allowNull: false,
             defaultValue: 'pending'
+        },
+        approvedBy: {
+            type: DataTypes.STRING,
+            allowNull: true,
+            references: {
+                model: 'user-table',
+                key: 'idUser'
+            },
+            onDelete: 'SET NULL',
+            onUpdate: 'CASCADE'
+        },
+        approvedAt: {
+            type: DataTypes.DATE,
+            allowNull: true
         },
         tanggal: {
             type: DataTypes.DATEONLY,

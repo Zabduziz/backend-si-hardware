@@ -22,6 +22,7 @@ const kelasDosenRoutes = require('./routes/kelasDosenRoutes')
 const barangRoutes = require('./routes/barangRoutes')
 const ruangLabRoutes = require('./routes/ruangLabRoutes')
 const absenRoutes = require('./routes/absenRoutes')
+const bapRoutes = require('./routes/bapRoutes')
 
 app.use(cors())
 app.use(bodyParser.json())
@@ -49,6 +50,9 @@ app.use('/praktikum', praktikumRoutes)
 
 // ABSENSI ASSISTANT
 app.use('/absen', absenRoutes)
+
+// BAP GAJI (laporan approved)
+app.use('/bap', bapRoutes)
 
 // DOSEN
 app.use('/dosen', dosenRoutes)

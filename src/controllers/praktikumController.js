@@ -1,4 +1,4 @@
-const { dataLabModel, historyKegiatanModel, historyDetailModel, barangModel, userModel, dosenModel, kelasModel, sequelize, tipePraktikumModel } = require('../models')
+const { dataLabModel, historyKegiatanModel, historyDetailModel, barangModel, userModel, dosenModel, kelasModel, kelasDosenModel, sequelize, tipePraktikumModel } = require('../models')
 const { generateId } = require('../helper/idGenerator')
 const path = require('path')
 const { Op } = require('sequelize')
@@ -14,10 +14,22 @@ const addPraktikumData = async (req, res) => {
     const idUser = req.user.idUser
     const file = req.file
     const { idPraktikum, idLab } = req.params
-    const { tanggal, idDosen, tindakLanjut, waktu, idKelas, pertemuan } = req.body
+    const { tanggal, idDosen, tindakLanjut, waktu, idKelas, pertemuan, idKelasDosen } = req.body
     const photoPraktikum = file ? `uploads/${file.filename}` : null
-    if (!idPraktikum || !idLab || !tanggal || !idDosen) {
+    if (!idPraktikum || !idLab || !tanggal || !idKelasDosen) {
         return res.status(400).send('Please put the valid parameter')
+    }
+    const idKelasDosenInt = Number(idKelasDosen)
+    if (!Number.isInteger(idKelasDosenInt) || idKelasDosenInt <= 0) {
+        return res.status(400).json({ message: "idKelasDosen tidak valid." })
+    }
+    // Periode akademik hanya berasal dari kelas-dosen; idDosen/idKelas diturunkan dari baris ini.
+    const kelasDosen = await kelasDosenModel.findByPk(idKelasDosenInt)
+    if (!kelasDosen) {
+        return res.status(404).json({ message: "Kelas dosen tidak ditemukan." })
+    }
+    if ((idDosen && idDosen !== kelasDosen.idDosen) || (idKelas && idKelas !== kelasDosen.idKelas)) {
+        return res.status(400).json({ message: "idDosen/idKelas tidak sesuai dengan idKelasDosen." })
     }
     const pertemuanInt = Number(pertemuan)
     if (!pertemuan && pertemuan !== 0) {
@@ -78,8 +90,9 @@ const addPraktikumData = async (req, res) => {
             idUser: idUser,
             idPraktikum: idPraktikum,
             idLab: idLab,
-            idDosen: idDosen,
-            idKelas: idKelas,
+            idDosen: kelasDosen.idDosen,
+            idKelas: kelasDosen.idKelas,
+            idKelasDosen: idKelasDosenInt,
             pertemuan: pertemuanInt,
             status_approval: 'pending',
             tanggal: tanggal,
@@ -422,7 +435,33 @@ const changeStatusApproval = async (req, res) => {
             }
         }
 
-        await history.update({ status_approval }, { transaction: t })
+        if (status_approval === 'approved' && history.idKelasDosen) {
+            // Cek ramah sebelum update; partial unique index tetap penjaga terakhir.
+            const existingBap = await historyKegiatanModel.findOne({
+                where: {
+                    idUser: history.idUser,
+                    idKelasDosen: history.idKelasDosen,
+                    pertemuan: history.pertemuan,
+                    status_approval: 'approved'
+                },
+                transaction: t,
+                lock: t.LOCK.UPDATE
+            })
+            if (existingBap) {
+                await t.rollback()
+                return res.status(409).json({
+                    message: "BAP untuk pertemuan ini sudah pernah disetujui.",
+                    idHistory: existingBap.idHistory
+                })
+            }
+        }
+
+        await history.update(
+            status_approval === 'approved'
+                ? { status_approval, approvedBy: req.user.idUser, approvedAt: new Date() }
+                : { status_approval },
+            { transaction: t }
+        )
         await t.commit()
 
         return res.status(200).json({
@@ -431,6 +470,9 @@ const changeStatusApproval = async (req, res) => {
         })
     } catch (e) {
         await t.rollback()
+        if (e.name === 'SequelizeUniqueConstraintError') {
+            return res.status(409).json({ message: "BAP untuk pertemuan ini sudah pernah disetujui." })
+        }
         console.error(e.message)
         return res.status(500).json({ message: e.message })
     }
