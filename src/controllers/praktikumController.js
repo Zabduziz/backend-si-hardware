@@ -169,25 +169,32 @@ const getDetailHistory = async (req, res) => {
     const idHistory = req.params.idHistory
     if (!idHistory) { return res.status(400).json({ message: "Please put idHistory!" }) }
     try {
-        const allDetail = await historyDetailModel.findAll({
-            where: { idHistory: idHistory },
-            include: [
-                {
-                    model: dataLabModel,
-                    attributes: ['idDataLab'],
-                    include: [
-                        {
-                            model: barangModel,
-                            attributes: ['namaBarang']
-                        }
-                    ]
-                }
-            ],
-            attributes: ['idHistory', 'jumlahAwal', 'jumlahAkhir', 'jumlahRusak', 'catatan'],
-        })
+        const [allDetail, history] = await Promise.all([
+            historyDetailModel.findAll({
+                where: { idHistory: idHistory },
+                include: [
+                    {
+                        model: dataLabModel,
+                        attributes: ['idDataLab'],
+                        include: [
+                            {
+                                model: barangModel,
+                                attributes: ['namaBarang']
+                            }
+                        ]
+                    }
+                ],
+                attributes: ['idHistory', 'jumlahAwal', 'jumlahAkhir', 'jumlahRusak', 'catatan'],
+            }),
+            historyKegiatanModel.findByPk(idHistory, {
+                attributes: ['idHistory', 'status_approval', 'rejectionReason', 'approvedBy', 'approvedAt']
+            })
+        ])
         res.status(200).json({
             message: 'Histories successfully get!',
-            data: allDetail
+            data: allDetail,
+            // Header laporan: status + alasan penolakan ikut di detail agar pembuat laporan melihat alasannya.
+            history
         })
     } catch (e) {
         console.error(e.message)
@@ -371,9 +378,45 @@ const getApprovalList = async (req, res) => {
     }
 }
 
+const getMyHistories = async (req, res) => {
+    // Riwayat milik pemilik token saja; dipakai menu "Pelaporan Saya" asisten.
+    const idUser = req.user.idUser
+    try {
+        const allHistories = await historyKegiatanModel.findAll({
+            where: { idUser },
+            include: [
+                { model: userModel, attributes: ['nama'] },
+                { model: dosenModel, attributes: ['namaDosen'] },
+                { model: kelasModel, attributes: ['namaKelas'] },
+                { model: tipePraktikumModel, attributes: ['namaPraktikum'] }
+            ],
+            order: [['createdAt', 'DESC'], ['idHistory', 'DESC']],
+            limit: 200,
+        })
+        const baseUrl = `${req.protocol}://${req.get('host')}`
+        const data = allHistories.map(history => {
+            const row = history.toJSON()
+            return {
+                ...row,
+                ttd: row.ttd
+                    ? `${baseUrl}/${row.ttd.replace(/\\/g, '/').replace('public/', '')}`
+                    : null
+            }
+        })
+        // List kosong tetap 200 agar halaman bisa menampilkan empty state.
+        res.status(200).json({
+            message: 'My histories successfully get!',
+            data
+        })
+    } catch (e) {
+        console.error(e.message)
+        res.status(500).json({ message: e.message })
+    }
+}
+
 const changeStatusApproval = async (req, res) => {
     const { idHistory } = req.params
-    const { status_approval } = req.body
+    const { status_approval, rejectionReason } = req.body
 
     if (req.user.idRole !== 'ADM') {
         return res.status(403).json({ message: "You are not authorized" })
@@ -381,6 +424,19 @@ const changeStatusApproval = async (req, res) => {
     if (!['approved', 'rejected'].includes(status_approval)) {
         return res.status(400).json({
             message: "status_approval harus 'approved' atau 'rejected'."
+        })
+    }
+
+    // Alasan penolakan wajib dan ditampilkan kembali ke pembuat laporan.
+    const reason = typeof rejectionReason === 'string' ? rejectionReason.trim() : ''
+    if (status_approval === 'rejected' && !reason) {
+        return res.status(400).json({
+            message: "rejectionReason wajib diisi saat menolak kegiatan."
+        })
+    }
+    if (reason.length > 1000) {
+        return res.status(400).json({
+            message: "rejectionReason maksimal 1000 karakter."
         })
     }
 
@@ -458,8 +514,8 @@ const changeStatusApproval = async (req, res) => {
 
         await history.update(
             status_approval === 'approved'
-                ? { status_approval, approvedBy: req.user.idUser, approvedAt: new Date() }
-                : { status_approval },
+                ? { status_approval, approvedBy: req.user.idUser, approvedAt: new Date(), rejectionReason: null }
+                : { status_approval, rejectionReason: reason },
             { transaction: t }
         )
         await t.commit()
@@ -486,5 +542,6 @@ module.exports = {
     viewPraktikumByDate,
     viewProblem,
     getApprovalList,
+    getMyHistories,
     changeStatusApproval
 }

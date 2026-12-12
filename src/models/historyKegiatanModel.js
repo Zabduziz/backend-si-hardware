@@ -109,6 +109,10 @@ module.exports = (sequelize, DataTypes) => {
             type: DataTypes.DATE,
             allowNull: true
         },
+        rejectionReason: {
+            type: DataTypes.TEXT,
+            allowNull: true
+        },
         tanggal: {
             type: DataTypes.DATEONLY,
             allowNull: false,

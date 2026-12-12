@@ -467,6 +467,7 @@ Authorization: Bearer <token>
         "idKelas": "string",
         "pertemuan": "number",
         "status_approval": "pending | approved | rejected",
+        "rejectionReason": "string | null",
         "tanggal": "date",
         "waktu": "string",
         "tindakLanjut": "string",
@@ -486,16 +487,17 @@ Authorization: Bearer <token>
 ### Change Activity Approval Status
 - **PUT** `/praktikum/changeStatusApproval/:idHistory`
 - **Auth Required**: Yes (role `ADM`)
-- **Description**: Approve or reject an activity that is still `pending`. A decided activity cannot be changed again. On `approved`, each detail's `jumlahRusak` is added to the matching `datalab-table` row; on `rejected`, stock is left untouched. Approval also stamps `approvedBy` (admin from the token) and `approvedAt`, and creates the BAP entry implicitly: an assistant may only have **one** approved report per kelas-dosen per pertemuan.
+- **Description**: Approve or reject an activity that is still `pending`. A decided activity cannot be changed again. On `approved`, each detail's `jumlahRusak` is added to the matching `datalab-table` row; on `rejected`, stock is left untouched and `rejectionReason` is **required** (max 1000 characters). The reason is stored on the activity and returned by the activity history/approval endpoints so the assistant who created the report can see why it was rejected. Approval also stamps `approvedBy` (admin from the token) and `approvedAt`, clears `rejectionReason`, and creates the BAP entry implicitly: an assistant may only have **one** approved report per kelas-dosen per pertemuan.
 - **URL Parameters**:
   - `idHistory`: History record ID
 - **Body**:
   ```json
   {
-    "status_approval": "approved"
+    "status_approval": "rejected",
+    "rejectionReason": "Foto ttd tidak terbaca, mohon unggah ulang."
   }
   ```
-  Allowed values: `approved`, `rejected`.
+  Allowed `status_approval` values: `approved`, `rejected`. `rejectionReason` is required when rejecting and ignored when approving.
 - **Response**:
   ```json
   {
@@ -509,6 +511,7 @@ Authorization: Bearer <token>
       "idKelas": "string",
       "pertemuan": "number",
       "status_approval": "approved | rejected",
+      "rejectionReason": "string | null",
       "tanggal": "date",
       "waktu": "string",
       "tindakLanjut": "string",
@@ -517,10 +520,47 @@ Authorization: Bearer <token>
   }
   ```
 - **Errors**:
-  - `400` — `status_approval` is not `approved`/`rejected`
+  - `400` — `status_approval` is not `approved`/`rejected`, or `rejectionReason` is missing/blank on reject, or longer than 1000 characters
   - `403` — caller is not an admin
   - `404` — `idHistory` not found
   - `409` — activity already processed, BAP for this pertemuan was already approved for the same assistant, or (on approve) current lab stock is insufficient for the recorded damage
+
+### Get My Activity Histories
+- **GET** `/praktikum/getMyHistories`
+- **Auth Required**: Yes
+- **Description**: All activity reports created by the caller (from the token), newest first, limited to 200. Used by the assistant "Pelaporan Saya" menu: shows pending, approved, and rejected reports together, including `rejectionReason` for rejected ones.
+- **Response**:
+  ```json
+  {
+    "message": "My histories successfully get!",
+    "data": [
+      {
+        "idHistory": "string",
+        "idUser": "string",
+        "idPraktikum": "string",
+        "idLab": "string",
+        "idDosen": "string",
+        "idKelas": "string",
+        "pertemuan": "number",
+        "status_approval": "pending | approved | rejected",
+        "rejectionReason": "string | null",
+        "approvedBy": "string | null",
+        "approvedAt": "date | null",
+        "tanggal": "date",
+        "waktu": "string",
+        "tindakLanjut": "string",
+        "ttd": "string | null",
+        "userModel": { "nama": "string" },
+        "dosenModel": { "namaDosen": "string" },
+        "kelasModel": { "namaKelas": "string" },
+        "tipePraktikumModel": { "namaPraktikum": "string" }
+      }
+    ]
+  }
+  ```
+- **Errors**:
+  - `403` — token missing or invalid
+  - `500` — server error
 
 ### Get Activity History
 - **GET** `/praktikum/getPraktikumHistory/:idPraktikum`
@@ -542,6 +582,7 @@ Authorization: Bearer <token>
         "idKelas": "string",
         "pertemuan": "number",
         "status_approval": "pending | approved | rejected",
+        "rejectionReason": "string | null",
         "tanggal": "date",
         "waktu": "string",
         "tindakLanjut": "string",
@@ -583,9 +624,17 @@ Authorization: Bearer <token>
           }
         }
       }
-    ]
+    ],
+    "history": {
+      "idHistory": "string",
+      "status_approval": "pending | approved | rejected",
+      "rejectionReason": "string | null",
+      "approvedBy": "string | null",
+      "approvedAt": "date | null"
+    }
   }
   ```
+  `history.rejectionReason` berisi alasan dari admin saat laporan ditolak; `null` saat `pending`/`approved`.
 
 ### Get Activities by Date Range
 - **GET** `/praktikum/viewPraktikum`
@@ -609,6 +658,7 @@ Authorization: Bearer <token>
         "idKelas": "string",
         "pertemuan": "number",
         "status_approval": "pending | approved | rejected",
+        "rejectionReason": "string | null",
         "tanggal": "date",
         "waktu": "string",
         "tindakLanjut": "string",

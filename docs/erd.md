@@ -63,6 +63,7 @@ erDiagram
         enum status_approval "pending | approved | rejected"
         string approvedBy FK
         date approvedAt
+        text rejectionReason "wajib saat rejected"
         dateonly tanggal
         time waktu
         string tindakLanjut
