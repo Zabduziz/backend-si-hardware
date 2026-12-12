@@ -255,7 +255,11 @@ Drill-down bukti per BAP untuk audit admin sebelum/ sesudah pembayaran.
 |---|---|---|---|
 | `POST /praktikum/addPraktikum/:idLab/:idPraktikum` | `403` | `200` / `400` / `404` | `403` |
 | `PUT /praktikum/changeStatusApproval/:idHistory` | `403` | `403` | `200` / `409` |
+| `GET /bap/periode` | `403` | `200` | `200` |
+| `GET /bap/rekap` | `403` | `200` / `400` (baris sendiri) | `200` / `400` |
+| `GET /bap/detail` | `403` | `200` / `400` (baris sendiri) | `200` / `400` |
 
+Status auth mengikuti `authMiddleware` yang sudah ada (`403`, bukan `401`). `AST` selalu dibatasi ke `idUser` miliknya; parameter `idUser` pada detail hanya berlaku untuk `ADM`.
 
 ## 7. Aturan Bisnis & Validasi
 

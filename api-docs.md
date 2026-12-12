@@ -726,6 +726,106 @@ Authorization: Bearer <token>
 
 ---
 
+## BAP (Payroll Report) Endpoints
+
+BAP uses approved activity reports as its only source: a report with `status_approval = 'approved'` and a non-null `idKelasDosen` counts as one BAP. Legacy approved reports without `idKelasDosen` are treated as archives and never counted. All endpoints require a valid token: role `ADM` sees every assistant, role `AST` only sees their own rows.
+
+### Get BAP Periods
+- **GET** `/bap/periode`
+- **Auth Required**: Yes (role `ADM` or `AST`)
+- **Description**: Distinct academic periods from `kelasdosen-table` for the period filter, newest year first.
+- **Response**:
+  ```json
+  {
+    "message": "Daftar periode berhasil diambil.",
+    "data": [
+      { "tahunAjar": 2026, "tahunSelesai": 2027, "semester": "Ganjil" }
+    ]
+  }
+  ```
+
+### Get BAP Recap
+- **GET** `/bap/rekap?tahunAjar=2026&semester=Ganjil&pertemuan=3`
+- **Auth Required**: Yes (role `ADM` or `AST`)
+- **Description**: Number of BAPs per assistant for one period. `ADM` sees all assistants; `AST` receives only their own row. `pertemuan` narrows the recap to a single meeting; omit it for the whole period.
+- **Query Parameters**:
+  - `tahunAjar` (required): 4-digit year.
+  - `semester` (required): `Ganjil` | `Genap`.
+  - `pertemuan` (optional): integer 1-16.
+- **Response**:
+  ```json
+  {
+    "message": "Rekap BAP berhasil diambil.",
+    "periode": { "tahunAjar": 2026, "tahunSelesai": 2027, "semester": "Ganjil", "pertemuan": null },
+    "ringkasan": { "totalBap": 7, "totalAsisten": 2 },
+    "data": [
+      {
+        "idUser": "USR00002",
+        "nama": "Assistant",
+        "nim": "87654321",
+        "jumlahBap": 4,
+        "pertemuan": [1, 2, 3, 4],
+        "kelas": [
+          {
+            "idKelasDosen": 1,
+            "idKelas": "KLS00001",
+            "namaKelas": "TI-4A",
+            "namaDosen": "Dr. Ahmad",
+            "jumlahBap": 3,
+            "pertemuan": [1, 2, 3]
+          }
+        ]
+      }
+    ]
+  }
+  ```
+- Empty period returns `200` with `data: []` and `ringkasan` of zero.
+- **Errors**:
+  - `400` — missing/invalid `tahunAjar`, `semester`, or `pertemuan`
+  - `403` — caller is not authenticated
+
+### Get BAP Detail
+- **GET** `/bap/detail?idUser=USR00002&tahunAjar=2026&semester=Ganjil&pertemuan=3`
+- **Auth Required**: Yes (role `ADM` or `AST`)
+- **Description**: Per-report proof behind the recap, for auditing before payment. Role `AST` is always scoped to their own `idUser`; a supplied `idUser` query is ignored.
+- **Query Parameters**:
+  - `tahunAjar` (required): 4-digit year.
+  - `semester` (required): `Ganjil` | `Genap`.
+  - `idUser` (optional, `ADM` only): restrict to one assistant.
+  - `pertemuan` (optional): integer 1-16.
+- **Response**:
+  ```json
+  {
+    "message": "Detail BAP berhasil diambil.",
+    "periode": { "tahunAjar": 2026, "tahunSelesai": 2027, "semester": "Ganjil", "pertemuan": 3 },
+    "data": [
+      {
+        "idHistory": "550e8400-e29b-41d4-a716-446655440001",
+        "idUser": "USR00002",
+        "nama": "Assistant",
+        "nim": "87654321",
+        "tanggal": "2026-10-07",
+        "pertemuan": 3,
+        "idKelasDosen": 1,
+        "idKelas": "KLS00001",
+        "namaKelas": "TI-4A",
+        "idDosen": "DSN00001",
+        "namaDosen": "Dr. Ahmad",
+        "idPraktikum": "PRTK00001",
+        "namaPraktikum": "Merakit Komputer",
+        "idLab": "LAB00001",
+        "ruanganLab": "R.609",
+        "approvedAt": "2026-10-08T02:15:00.000Z",
+        "approvedBy": "USR00001",
+        "approvedByName": "Administrator"
+      }
+    ]
+  }
+  ```
+- **Errors**:
+  - `400` — missing/invalid `tahunAjar`, `semester`, or `pertemuan`
+  - `403` — caller is not authenticated
+
 ## Dosen (Lecturer) Endpoints
 
 ### Get All Lecturers
@@ -904,12 +1004,14 @@ Authorization: Bearer <token>
     "message": "Get kelas by dosen successfully!",
     "data": [
       {
+        "idKelasDosen": "number",
         "idKelas": "string",
         "namaKelas": "string"
       }
     ]
   }
   ```
+- `idKelasDosen` identifies the class-dosen row for the academic period and is required when creating an activity report.
 
 ### Assign Lecturer to Class
 - **POST** `/dosenKelas/addKelasDosen`

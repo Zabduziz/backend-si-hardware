@@ -21,13 +21,20 @@ const parsePeriodeQuery = (query) => {
     return { tahunAjar, semester: query.semester, pertemuan }
 }
 
+const ROLES = ['ADM', 'AST']
+
+const requireBapAccess = (req, res) => {
+    if (!ROLES.includes(req.user?.idRole)) {
         res.status(403).json({ message: "You are not authorized" })
         return false
     }
     return true
 }
 
+const isAdmin = (req) => req.user.idRole === 'ADM'
+
 const getPeriode = async (req, res) => {
+    if (!requireBapAccess(req, res)) return
     try {
         const data = await sequelize.query(
             `SELECT "tahunAjar", "tahunSelesai", "semester"
@@ -48,13 +55,17 @@ const getPeriode = async (req, res) => {
 }
 
 const getRekap = async (req, res) => {
+    if (!requireBapAccess(req, res)) return
     const parsed = parsePeriodeQuery(req.query)
     if (parsed.error) {
         return res.status(400).json({ message: parsed.error })
     }
     const { tahunAjar, semester, pertemuan } = parsed
+    // Admin melihat semua asisten; AST hanya barisnya sendiri.
+    const idUser = isAdmin(req) ? null : req.user.idUser
     // Filter opsional dibangun dari literal tetap, bukan input user.
     const pertemuanFilter = pertemuan === null ? '' : 'AND h."pertemuan" = :pertemuan'
+    const userFilter = idUser === null ? '' : 'AND h."idUser" = :idUser'
     try {
         const rows = await sequelize.query(
             `SELECT u."idUser", u."nama", u."nim",
@@ -71,11 +82,13 @@ const getRekap = async (req, res) => {
                AND kd."tahunAjar" = :tahunAjar
                AND kd."semester" = :semester
                ${pertemuanFilter}
+               ${userFilter}
              GROUP BY u."idUser", u."nama", u."nim",
                       kd."idKelasDosen", kd."tahunAjar", kd."tahunSelesai", kd."semester",
                       k."idKelas", k."namaKelas", d."namaDosen"
              ORDER BY u."nama", k."namaKelas"`,
             {
+                replacements: { tahunAjar, semester, pertemuan, idUser },
                 type: QueryTypes.SELECT
             }
         )
@@ -126,11 +139,14 @@ const getRekap = async (req, res) => {
 }
 
 const getDetail = async (req, res) => {
+    if (!requireBapAccess(req, res)) return
     const parsed = parsePeriodeQuery(req.query)
     if (parsed.error) {
         return res.status(400).json({ message: parsed.error })
     }
     const { tahunAjar, semester, pertemuan } = parsed
+    // AST tidak boleh melihat bukti milik asisten lain, walau mengirim idUser.
+    const idUser = isAdmin(req) ? (req.query.idUser || null) : req.user.idUser
     const pertemuanFilter = pertemuan === null ? '' : 'AND h."pertemuan" = :pertemuan'
     const userFilter = idUser === null ? '' : 'AND h."idUser" = :idUser'
     try {
@@ -141,6 +157,8 @@ const getDetail = async (req, res) => {
                     k."idKelas", k."namaKelas", d."idDosen", d."namaDosen",
                     p."idPraktikum", p."namaPraktikum",
                     h."idLab", r."ruanganLab",
+                    h."approvedAt", h."approvedBy",
+                    a."nama" AS "approvedByName"
              FROM "historykegiatan-table" h
              JOIN "kelasdosen-table" kd ON kd."idKelasDosen" = h."idKelasDosen"
              JOIN "kelas-table" k ON k."idKelas" = kd."idKelas"
@@ -148,6 +166,7 @@ const getDetail = async (req, res) => {
              JOIN "user-table" u ON u."idUser" = h."idUser"
              JOIN "tipepraktikum-table" p ON p."idPraktikum" = h."idPraktikum"
              JOIN "ruanglab-table" r ON r."idLab" = h."idLab"
+             LEFT JOIN "user-table" a ON a."idUser" = h."approvedBy"
              WHERE h."status_approval" = 'approved'
                AND kd."tahunAjar" = :tahunAjar
                AND kd."semester" = :semester

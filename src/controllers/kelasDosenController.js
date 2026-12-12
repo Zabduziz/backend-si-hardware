@@ -113,7 +113,13 @@ const getKelas = async (req, res) => {
         if (kelasDosen.length === 0) {
             return res.status(404).json({ message: "No classes found for this dosen!" })
         }
-        const kelas = kelasDosen.map(kd => kd.kelasModel)
+        const kelas = kelasDosen
+            .filter(kd => kd.kelasModel)
+            .map(kd => ({
+                idKelasDosen: kd.idKelasDosen,
+                idKelas: kd.kelasModel.idKelas,
+                namaKelas: kd.kelasModel.namaKelas
+            }))
         res.status(200).json({
             message: "Get kelas by dosen successfully!",
             data: kelas
