@@ -38,50 +38,60 @@ const addPraktikumData = async (req, res) => {
     if (!Number.isInteger(pertemuanInt) || pertemuanInt < 1 || pertemuanInt > 16) {
         return res.status(400).json({ message: "Pertemuan harus bilangan bulat 1-16." })
     }
-    let detailAlat = req.body.dataAlat
-    if (typeof detailAlat === 'string') {
-        try {
-            detailAlat = JSON.parse(detailAlat)
-        } catch (e) {
-            return res.status(400).json({ message: "Format detailAlat tidak valid." })
-        }
+    const tipePraktikum = await tipePraktikumModel.findByPk(idPraktikum, {
+        attributes: ['idPraktikum', 'butuhPerangkat']
+    })
+    if (!tipePraktikum) {
+        return res.status(404).json({ message: "Tipe praktikum tidak ditemukan." })
     }
-    if (!detailAlat || !Array.isArray(detailAlat) || detailAlat.length === 0) {
-        return res.status(400).json({ message: "Jumlah detailAlat tidak valid." })
-    }
+    const butuhPerangkat = tipePraktikum.butuhPerangkat !== false
 
     // Validasi dan hitung detail sebelum transaksi. Stok datalab TIDAK diubah di sini:
     // perubahan stok baru diterapkan saat admin menyetujui kegiatan (changeStatusApproval).
     const detailRows = []
-    for (const detail of detailAlat) {
-        if (!validatePositiveNumber(detail.jumlahAkhir)) {
-            return res.status(400).json({ message: "Input harus berupa angka positif!"})
+    if (butuhPerangkat) {
+        let detailAlat = req.body.dataAlat
+        if (typeof detailAlat === 'string') {
+            try {
+                detailAlat = JSON.parse(detailAlat)
+            } catch (e) {
+                return res.status(400).json({ message: "Format detailAlat tidak valid." })
+            }
         }
-        const dataLab = await dataLabModel.findOne({
-            where: { idBarang: detail.idBarang, idLab: idLab },
-            attributes: [
-                'idDataLab',
-                'jumlahNormal',
-                'jumlahRusak',
-                [sequelize.literal('"jumlahNormal" - "jumlahRusak"'), 'jumlahTersedia']
-            ]
-        })
-        if (!dataLab) {
-            return res.status(404).json({ message: `Barang ${detail.idBarang} tidak ditemukan di lab ${idLab}.` })
+        if (!detailAlat || !Array.isArray(detailAlat) || detailAlat.length === 0) {
+            return res.status(400).json({ message: "Jumlah detailAlat tidak valid." })
         }
-        const jumlahTersedia = parseInt(dataLab.get('jumlahTersedia'))
-        if (detail.jumlahAkhir > jumlahTersedia) {
-            return res.status(400).json({ message: `Jumlah akhir ${detail.jumlahAkhir} tidak boleh lebih besar dari jumlah awal ${jumlahTersedia}` })
+
+        for (const detail of detailAlat) {
+            if (!validatePositiveNumber(detail.jumlahAkhir)) {
+                return res.status(400).json({ message: "Input harus berupa angka positif!"})
+            }
+            const dataLab = await dataLabModel.findOne({
+                where: { idBarang: detail.idBarang, idLab: idLab },
+                attributes: [
+                    'idDataLab',
+                    'jumlahNormal',
+                    'jumlahRusak',
+                    [sequelize.literal('"jumlahNormal" - "jumlahRusak"'), 'jumlahTersedia']
+                ]
+            })
+            if (!dataLab) {
+                return res.status(404).json({ message: `Barang ${detail.idBarang} tidak ditemukan di lab ${idLab}.` })
+            }
+            const jumlahTersedia = parseInt(dataLab.get('jumlahTersedia'))
+            if (detail.jumlahAkhir > jumlahTersedia) {
+                return res.status(400).json({ message: `Jumlah akhir ${detail.jumlahAkhir} tidak boleh lebih besar dari jumlah awal ${jumlahTersedia}` })
+            }
+            const jumlahRusak = jumlahTersedia - detail.jumlahAkhir
+            detailRows.push({
+                idDataLab: dataLab.idDataLab,
+                jumlahAwal: jumlahTersedia,
+                jumlahAkhir: detail.jumlahAkhir,
+                jumlahRusak: jumlahRusak,
+                isResolved: jumlahRusak > 0 ? false : true,
+                catatan: detail.catatan
+            })
         }
-        const jumlahRusak = jumlahTersedia - detail.jumlahAkhir
-        detailRows.push({
-            idDataLab: dataLab.idDataLab,
-            jumlahAwal: jumlahTersedia,
-            jumlahAkhir: detail.jumlahAkhir,
-            jumlahRusak: jumlahRusak,
-            isResolved: jumlahRusak > 0 ? false : true,
-            catatan: detail.catatan
-        })
     }
 
     const t = await sequelize.transaction()
@@ -101,10 +111,12 @@ const addPraktikumData = async (req, res) => {
             ttd: photoPraktikum
         }, { transaction: t })
 
-        const alatList = await historyDetailModel.bulkCreate(
-            detailRows.map(row => ({ ...row, idHistory: historyKegiatan.idHistory })),
-            { transaction: t }
-        )
+        const alatList = detailRows.length
+            ? await historyDetailModel.bulkCreate(
+                detailRows.map(row => ({ ...row, idHistory: historyKegiatan.idHistory })),
+                { transaction: t }
+            )
+            : []
         await t.commit()
 
         res.status(200).json({

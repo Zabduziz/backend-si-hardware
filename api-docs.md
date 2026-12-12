@@ -375,10 +375,12 @@ Authorization: Bearer <token>
     "message": "Successfully created praktikum!",
     "data": {
       "idPraktikum": "string",
-      "namaPraktikum": "string"
+      "namaPraktikum": "string",
+      "butuhPerangkat": "boolean"
     }
   }
   ```
+  Tipe baru dari endpoint ini memakai `butuhPerangkat = true`. Tipe tanpa perangkat (`PRTK00005`) ditambahkan lewat migration.
 
 ### Add Activity Data
 - **POST** `/praktikum/addPraktikum/:idLab/:idPraktikum`
@@ -402,6 +404,8 @@ Authorization: Bearer <token>
     "dataAlat": "JSON string (array of objects)"
   }
   ```
+  `dataAlat` wajib untuk tipe praktikum dengan `butuhPerangkat = true` (semua tipe lama). Untuk tipe dengan `butuhPerangkat = false` seperti `PRTK00005` (Pertemuan Biasa), `dataAlat` boleh kosong atau tidak dikirim; server tidak membuat baris `historydetail-table`.
+
   Example for dataAlat:
   ```json
   [
