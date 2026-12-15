@@ -52,45 +52,43 @@ const findOrCreateUser = async (identity, email) => {
     const googleSub = String(identity.sub)
     let user = await userModel.findOne({ where: { email } })
 
-    if (user) {
-        if (user.isActive === false) {
-            const error = new Error(ERROR_MESSAGES.account_inactive)
-            error.code = 'account_inactive'
-            throw error
+    if (!user) {
+        const idUser = await generateId(userModel, 'idUser', 'USR')
+        try {
+            user = await userModel.create({
+                idUser,
+                idRole: ASSISTANT_ROLE,
+                email,
+                nama: identity.name || email.split('@')[0],
+                nim: null,
+                password: null,
+                isActive: false,
+                authProvider: 'google',
+                googleSub
+            })
+        } catch (e) {
+            if (e.name !== 'SequelizeUniqueConstraintError') throw e
+            user = await userModel.findOne({ where: { email } })
+            if (!user) throw e
         }
-        if (user.googleSub && user.googleSub !== googleSub) {
-            const error = new Error(ERROR_MESSAGES.account_conflict)
-            error.code = 'account_conflict'
-            throw error
-        }
-        if (!user.googleSub) {
-            user.googleSub = googleSub
-            user.authProvider = user.password ? 'local+google' : 'google'
-            await user.save()
-        }
-        return user
     }
 
-    const idUser = await generateId(userModel, 'idUser', 'USR')
-    try {
-        return await userModel.create({
-            idUser,
-            idRole: ASSISTANT_ROLE,
-            email,
-            nama: identity.name || email.split('@')[0],
-            nim: null,
-            password: null,
-            isActive: true,
-            authProvider: 'google',
-            googleSub
-        })
-    } catch (e) {
-        if (e.name === 'SequelizeUniqueConstraintError') {
-            const existing = await userModel.findOne({ where: { email } })
-            if (existing && existing.googleSub === googleSub) return existing
-        }
-        throw e
+    if (user.isActive === false) {
+        const error = new Error(ERROR_MESSAGES.account_inactive)
+        error.code = 'account_inactive'
+        throw error
     }
+    if (user.googleSub && user.googleSub !== googleSub) {
+        const error = new Error(ERROR_MESSAGES.account_conflict)
+        error.code = 'account_conflict'
+        throw error
+    }
+    if (!user.googleSub) {
+        user.googleSub = googleSub
+        user.authProvider = user.password ? 'local+google' : 'google'
+        await user.save()
+    }
+    return user
 }
 
 const googleLogin = (req, res) => {

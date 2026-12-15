@@ -72,7 +72,7 @@ Authorization: Bearer <token>
 
 - **GET** `/auth/oauth/google/callback`
 - **Auth Required**: No
-- **Description**: Google redirects here after consent. New accounts are created with the `AST` (Assistant) role and activated automatically. Existing accounts keep their current role and activation status. If `OAUTH_SUCCESS_REDIRECT` is set, the result is redirected to `<OAUTH_SUCCESS_REDIRECT>#token=<jwt>` (or `#error=<code>`); otherwise the token is returned as JSON.
+- **Description**: Google redirects here after consent. New accounts are created with the `AST` (Assistant) role in an inactive state and must be activated by an admin (`PUT /auth/changeStatus/:idUser`) before they can log in; until then the callback returns `#error=account_inactive` (or a `403` JSON error). Existing accounts keep their current role and activation status. If `OAUTH_SUCCESS_REDIRECT` is set, the result is redirected to `<OAUTH_SUCCESS_REDIRECT>#token=<jwt>` (or `#error=<code>`); otherwise the token is returned as JSON.
 - **Response (no `OAUTH_SUCCESS_REDIRECT`)**:
   ```json
   {
