@@ -132,6 +132,23 @@ Authorization: Bearer <token>
   }
   ```
 
+### Deactivate User
+- **PUT** `/auth/deactivate/:idUser`
+- **Auth Required**: Yes (Admin only)
+- **Description**: Set a user account to inactive (`isActive = false`). Inactive users cannot log in with password or Google.
+- **URL Parameters**:
+  - `idUser`: User ID to deactivate
+- **Response**:
+  ```json
+  {
+    "message": "User <idUser> successfully deactivated!",
+    "data": {
+      "idUser": "string",
+      "isActive": false
+    }
+  }
+  ```
+
 ### Reset User Password
 - **POST** `/auth/resetPassword`
 - **Auth Required**: Yes (Admin only)
