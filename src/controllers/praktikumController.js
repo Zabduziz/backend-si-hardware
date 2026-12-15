@@ -199,14 +199,29 @@ const getDetailHistory = async (req, res) => {
                 attributes: ['idHistory', 'jumlahAwal', 'jumlahAkhir', 'jumlahRusak', 'catatan'],
             }),
             historyKegiatanModel.findByPk(idHistory, {
-                attributes: ['idHistory', 'status_approval', 'rejectionReason', 'approvedBy', 'approvedAt']
+                include: [
+                    { model: userModel, attributes: ['nama'] },
+                    { model: dosenModel, attributes: ['namaDosen'] },
+                    { model: kelasModel, attributes: ['namaKelas'] },
+                    { model: tipePraktikumModel, attributes: ['namaPraktikum'] }
+                ]
             })
         ])
+        const baseUrl = `${req.protocol}://${req.get('host')}`
+        const historyJson = history ? history.toJSON() : null
+        const historyWithPhoto = historyJson
+            ? {
+                ...historyJson,
+                ttd: historyJson.ttd
+                    ? `${baseUrl}/${historyJson.ttd.replace(/\\/g, '/').replace('public/', '')}`
+                    : null
+            }
+            : null
         res.status(200).json({
             message: 'Histories successfully get!',
             data: allDetail,
-            // Header laporan: status + alasan penolakan ikut di detail agar pembuat laporan melihat alasannya.
-            history
+            // Header laporan lengkap: metadata, foto laporan, status, dan alasan penolakan.
+            history: historyWithPhoto
         })
     } catch (e) {
         console.error(e.message)
