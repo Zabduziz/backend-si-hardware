@@ -1,5 +1,6 @@
 const { dataLabModel, historyKegiatanModel, historyDetailModel, barangModel, userModel, dosenModel, kelasModel, kelasDosenModel, sequelize, tipePraktikumModel } = require('../models')
 const { generateId } = require('../helper/idGenerator')
+const { notifyPraktikumAdded } = require('../services/telegramService')
 const path = require('path')
 const { Op } = require('sequelize')
 
@@ -123,6 +124,20 @@ const addPraktikumData = async (req, res) => {
             message: 'Successfully added history',
             history: historyKegiatan,
             historyDetail: alatList
+        })
+
+        // Fire-and-forget: laporan sudah tersimpan dan respons sudah terkirim;
+        // kegagalan notifikasi tidak memengaruhi hasil pelaporan.
+        notifyPraktikumAdded({
+            idHistory: historyKegiatan.idHistory,
+            idUser: historyKegiatan.idUser,
+            idPraktikum: historyKegiatan.idPraktikum,
+            idLab: historyKegiatan.idLab,
+            idDosen: historyKegiatan.idDosen,
+            idKelas: historyKegiatan.idKelas,
+            pertemuan: historyKegiatan.pertemuan,
+            tanggal: historyKegiatan.tanggal,
+            waktu: historyKegiatan.waktu
         })
     } catch (e) {
         await t.rollback()
