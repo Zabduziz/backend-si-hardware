@@ -3,7 +3,9 @@ const { generateId } = require('../helper/idGenerator')
 
 const getAllLab = async (req, res) => {
     try {
-        const allDataLab = await ruangLabModel.findAll()
+        const allDataLab = await ruangLabModel.findAll({
+            order: [['createdAt', 'DESC'], ['idLab', 'DESC']]
+        })
         res.status(200).json({
             message: `Successfully retrieved all data lab.`,
             data: allDataLab

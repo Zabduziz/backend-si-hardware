@@ -161,7 +161,7 @@ const getMyAbsensi = async (req, res) => {
                     [Op.lt]: periode.akhirExclusive
                 }
             },
-            order: [['tanggalAbsen', 'ASC'], ['waktuAbsen', 'ASC']]
+            order: [['tanggalAbsen', 'DESC'], ['waktuAbsen', 'DESC']]
         })
 
         return res.status(200).json({
@@ -199,7 +199,8 @@ const getAllAbsensi = async (req, res) => {
                 attributes: ['nama', 'nim']
             }],
             order: [
-                ['tanggalAbsen', 'ASC'],
+                ['tanggalAbsen', 'DESC'],
+                ['waktuAbsen', 'DESC'],
                 [{ model: userModel, as: 'userModel' }, 'nama', 'ASC']
             ]
         })

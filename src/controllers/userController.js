@@ -164,7 +164,8 @@ const getAllUsers = async (req, res) => {
     if (role !== 'ADM') { return res.status(403).json({ message: "You are not Admin!" }) }
     try {
         const allUsers = await userModel.findAll({
-            attributes: ['idUser', 'idRole', 'email', 'nama', 'nim', 'isActive']
+            attributes: ['idUser', 'idRole', 'email', 'nama', 'nim', 'isActive'],
+            order: [['createdAt', 'DESC'], ['idUser', 'DESC']]
         })
         res.status(200).json({
             message: 'Successfully get all users',

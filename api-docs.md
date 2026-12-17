@@ -84,7 +84,7 @@ Authorization: Bearer <token>
 ### Get All Users
 - **GET** `/auth/getAllUser`
 - **Auth Required**: Yes (Admin only)
-- **Description**: Get all registered users
+- **Description**: Get all registered users, newest first
 - **Response**:
   ```json
   {
@@ -190,7 +190,7 @@ Authorization: Bearer <token>
 ### Get All Barang
 - **GET** `/barang`
 - **Auth Required**: No
-- **Description**: Get all available items
+- **Description**: Get all available items, newest first
 - **Response**:
   ```json
   {
@@ -248,7 +248,7 @@ Authorization: Bearer <token>
 ### Get All Lab Rooms
 - **GET** `/ruangLab`
 - **Auth Required**: No
-- **Description**: Get all available lab rooms
+- **Description**: Get all available lab rooms, newest first
 - **Response**:
   ```json
   {
@@ -303,7 +303,7 @@ Authorization: Bearer <token>
 ### Get Lab Inventory
 - **GET** `/datalab/getDataLab/:idLab`
 - **Auth Required**: No
-- **Description**: Get inventory for a specific lab
+- **Description**: Get inventory for a specific lab, newest first
 - **URL Parameters**:
   - `idLab`: Lab ID
 - **Response**:
@@ -586,7 +586,7 @@ Authorization: Bearer <token>
 ### Get Activity History
 - **GET** `/praktikum/getPraktikumHistory/:idPraktikum`
 - **Auth Required**: No
-- **Description**: Get all activity records for a specific activity type
+- **Description**: Get all activity records for a specific activity type, newest first (limited to 200)
 - **URL Parameters**:
   - `idPraktikum`: Activity type ID
 - **Response**:
@@ -660,7 +660,7 @@ Authorization: Bearer <token>
 ### Get Activities by Date Range
 - **GET** `/praktikum/viewPraktikum`
 - **Auth Required**: No
-- **Description**: Get activities within a date range
+- **Description**: Get activities within a date range, newest first
 - **Query Parameters**:
   - `idPraktikum` (optional): Activity type ID
   - `tanggalMulai`: Start date
@@ -692,7 +692,7 @@ Authorization: Bearer <token>
 ### Get Problem Reports
 - **GET** `/praktikum/viewProblem`
 - **Auth Required**: No
-- **Description**: Get all unresolved equipment problems from **approved** activities only (`pending`/`rejected` are excluded)
+- **Description**: Get all unresolved equipment problems from **approved** activities only (`pending`/`rejected` are excluded), newest first
 - **Response**:
   ```json
   {
@@ -752,7 +752,7 @@ Authorization: Bearer <token>
 ### Get Rekap Absensi Sendiri
 - **GET** `/absen/me?bulan=12&tahun=2026`
 - **Auth Required**: Yes (Assistant only)
-- **Description**: Mengambil rekap absensi milik sendiri untuk satu bulan. Jika `bulan` dan `tahun` tidak diisi, memakai bulan berjalan WIB. Jika hanya salah satu diisi, mengembalikan `400`.
+- **Description**: Mengambil rekap absensi milik sendiri untuk satu bulan, terbaru dulu. Jika `bulan` dan `tahun` tidak diisi, memakai bulan berjalan WIB. Jika hanya salah satu diisi, mengembalikan `400`.
 - **Response**:
   ```json
   {
@@ -774,7 +774,7 @@ Authorization: Bearer <token>
 ### Get Rekap Absensi Seluruh Assistant
 - **GET** `/absen?bulan=12&tahun=2026`
 - **Auth Required**: Yes (Admin only)
-- **Description**: Mengambil seluruh record absensi assistant pada satu bulan. Hanya baris yang ada yang ditampilkan (hari tanpa record tidak dibuat otomatis).
+- **Description**: Mengambil seluruh record absensi assistant pada satu bulan, terbaru dulu. Hanya baris yang ada yang ditampilkan (hari tanpa record tidak dibuat otomatis).
 - **Response**:
   ```json
   {
@@ -858,7 +858,7 @@ BAP uses approved activity reports as its only source: a report with `status_app
 ### Get BAP Detail
 - **GET** `/bap/detail?idUser=USR00002&tahunAjar=2026&semester=Ganjil&pertemuan=3`
 - **Auth Required**: Yes (role `ADM` or `AST`)
-- **Description**: Per-report proof behind the recap, for auditing before payment. Role `AST` is always scoped to their own `idUser`; a supplied `idUser` query is ignored.
+- **Description**: Per-report proof behind the recap, for auditing before payment, newest first. Role `AST` is always scoped to their own `idUser`; a supplied `idUser` query is ignored.
 - **Query Parameters**:
   - `tahunAjar` (required): 4-digit year.
   - `semester` (required): `Ganjil` | `Genap`.
@@ -902,7 +902,7 @@ BAP uses approved activity reports as its only source: a report with `status_app
 ### Get All Lecturers
 - **GET** `/dosen`
 - **Auth Required**: No
-- **Description**: Get all registered lecturers
+- **Description**: Get all registered lecturers, newest first
 - **Response**:
   ```json
   {
@@ -958,7 +958,7 @@ BAP uses approved activity reports as its only source: a report with `status_app
 ### Get All Classes
 - **GET** `/kelas`
 - **Auth Required**: Yes (Admin only)
-- **Description**: Get all registered classes
+- **Description**: Get all registered classes, newest first
 - **Response**:
   ```json
   {
@@ -1043,7 +1043,7 @@ BAP uses approved activity reports as its only source: a report with `status_app
 ### Get All Lecturer-Class Assignments
 - **GET** `/dosenKelas`
 - **Auth Required**: Yes (Admin only)
-- **Description**: Get all lecturer-class assignments
+- **Description**: Get all lecturer-class assignments, newest first
 - **Response**:
   ```json
   {
@@ -1064,7 +1064,7 @@ BAP uses approved activity reports as its only source: a report with `status_app
 ### Get Classes for a Lecturer
 - **GET** `/dosenKelas/getKelas`
 - **Auth Required**: No
-- **Description**: Get classes assigned to a specific lecturer
+- **Description**: Get classes assigned to a specific lecturer, newest first
 - **Query Parameters**:
   - `namaDosen`: Lecturer name
   - `tahunAjar`: Academic year

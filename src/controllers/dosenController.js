@@ -50,7 +50,9 @@ const deleteDosen = async (req, res) => {
 
 const getAllDosen = async (req, res) => {
     try {
-        const allDosen = await dosenModel.findAll()
+        const allDosen = await dosenModel.findAll({
+            order: [['createdAt', 'DESC'], ['idDosen', 'DESC']]
+        })
         res.status(200).json({
             message: "Successfully get All Dosen",
             data: allDosen

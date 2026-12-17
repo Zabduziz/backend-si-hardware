@@ -4,7 +4,8 @@ const { generateId } = require('../helper/idGenerator')
 const getAllBarang = async (req, res) => {
     try {
         const allBarang = await barangModel.findAll({
-            attributes: ['idBarang', 'namaBarang', 'deskripsiBarang']
+            attributes: ['idBarang', 'namaBarang', 'deskripsiBarang'],
+            order: [['createdAt', 'DESC'], ['idBarang', 'DESC']]
         })
         res.status(200).json({
             message: "Successfully get All barang!",

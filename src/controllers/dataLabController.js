@@ -58,7 +58,7 @@ const getAllDataLab = async (req, res) => {
                 model: barangModel,
                 attributes: ['namaBarang']
             }],
-            order: [['idDataLab', 'ASC']]
+            order: [['createdAt', 'DESC'], ['idDataLab', 'DESC']]
         })
         res.status(200).json({ message: "Get all data successfully!", data: listAllDataLab })
     } catch (e) {

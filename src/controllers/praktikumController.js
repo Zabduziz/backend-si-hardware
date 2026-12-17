@@ -212,6 +212,7 @@ const getDetailHistory = async (req, res) => {
                     }
                 ],
                 attributes: ['idHistory', 'jumlahAwal', 'jumlahAkhir', 'jumlahRusak', 'catatan'],
+                order: [['idHistoryDetail', 'DESC']]
             }),
             historyKegiatanModel.findByPk(idHistory, {
                 include: [
@@ -283,7 +284,8 @@ const viewPraktikumByDate = async(req, res) => {
                             new Date(tanggalAkhir)
                         ]
                     }
-                }
+                },
+                order: [['tanggal', 'DESC'], ['waktu', 'DESC'], ['createdAt', 'DESC']]
             })
             resultPraktikum = allPraktikum
         } else {
@@ -296,7 +298,8 @@ const viewPraktikumByDate = async(req, res) => {
                             new Date(tanggalAkhir)
                         ]
                     }
-                }
+                },
+                order: [['tanggal', 'DESC'], ['waktu', 'DESC'], ['createdAt', 'DESC']]
             })
             resultPraktikum = allPraktikum
         }
@@ -365,7 +368,8 @@ const viewProblem = async(req, res) => {
                     [sequelize.col('dataLabModel.barangModel.namaBarang'), 'namaBarang']
                 ]
             },
-            include: includeCondition
+            include: includeCondition,
+            order: [['createdAt', 'DESC'], ['idHistoryDetail', 'DESC']]
         })
         if (allReport.length === 0) {
             return res.status(200).json({ message: "No report found." })

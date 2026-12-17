@@ -51,7 +51,9 @@ const getAllKelas = async (req, res) => {
     const idRole = req.user.idRole
     if (idRole !== 'ADM') { return res.status(403).json({ message: "You are not authorized" }) }
     try {
-        const allKelas = await kelasModel.findAll()
+        const allKelas = await kelasModel.findAll({
+            order: [['createdAt', 'DESC'], ['idKelas', 'DESC']]
+        })
         res.status(200).json({
             message: "Successfully get All Dosen",
             data: allKelas

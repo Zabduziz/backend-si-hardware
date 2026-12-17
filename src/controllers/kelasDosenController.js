@@ -69,7 +69,9 @@ const getAllKelasDosen = async (req, res) => {
         return res.status(403).json({ message: "You are not authorized!" })
     }
     try {
-        const allKelasDosen = await kelasDosenModel.findAll({})
+        const allKelasDosen = await kelasDosenModel.findAll({
+            order: [['createdAt', 'DESC'], ['idKelasDosen', 'DESC']]
+        })
         res.status(200).json({
             message:"Get all data kelas successfully!",
             data: allKelasDosen
@@ -108,7 +110,8 @@ const getKelas = async (req, res) => {
             include: [{
                 model: kelasModel,
                 attributes: ['idKelas', 'namaKelas']
-            }]
+            }],
+            order: [['createdAt', 'DESC'], ['idKelasDosen', 'DESC']]
         })
         if (kelasDosen.length === 0) {
             return res.status(404).json({ message: "No classes found for this dosen!" })

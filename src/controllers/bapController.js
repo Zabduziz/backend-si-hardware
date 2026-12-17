@@ -172,7 +172,7 @@ const getDetail = async (req, res) => {
                AND kd."semester" = :semester
                ${pertemuanFilter}
                ${userFilter}
-             ORDER BY h."tanggal" ASC, h."pertemuan" ASC`,
+             ORDER BY h."tanggal" DESC, h."pertemuan" DESC`,
             {
                 replacements: { tahunAjar, semester, pertemuan, idUser },
                 type: QueryTypes.SELECT
