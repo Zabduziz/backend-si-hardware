@@ -40,7 +40,10 @@ Authorization: Bearer <token>
       "email": "string",
       "nama": "string",
       "nim": "string",
-      "isActive": "boolean"
+      "status": "PENDING | ACTIVE | REJECTED | DISABLED",
+      "rejectedAt": "date | null",
+      "rejectedById": "string | null",
+      "rejectionReason": "string | null"
     }
   }
   ```
@@ -72,7 +75,7 @@ Authorization: Bearer <token>
 
 - **GET** `/auth/oauth/google/callback`
 - **Auth Required**: No
-- **Description**: Google redirects here after consent. New accounts are created with the `AST` (Assistant) role in an inactive state and must be activated by an admin (`PUT /auth/changeStatus/:idUser`) before they can log in; until then the callback returns `#error=account_inactive` (or a `403` JSON error). Existing accounts keep their current role and activation status. If `OAUTH_SUCCESS_REDIRECT` is set, the result is redirected to `<OAUTH_SUCCESS_REDIRECT>#token=<jwt>` (or `#error=<code>`); otherwise the token is returned as JSON.
+- **Description**: Google redirects here after consent. New accounts are created with the `AST` (Assistant) role in `PENDING` status and must be approved by an admin (`PUT /auth/changeStatus/:idUser`) or rejected (`PUT /auth/reject/:idUser`) before they can log in; until then the callback returns `#error=account_inactive` (or a `403` JSON error), and rejected accounts return `#error=account_rejected` without creating a new account for the same email. Existing accounts keep their current role; only `ACTIVE` accounts can log in. If `OAUTH_SUCCESS_REDIRECT` is set, the result is redirected to `<OAUTH_SUCCESS_REDIRECT>#token=<jwt>` (or `#error=<code>`); otherwise the token is returned as JSON.
 - **Response (no `OAUTH_SUCCESS_REDIRECT`)**:
   ```json
   {
@@ -96,7 +99,10 @@ Authorization: Bearer <token>
         "email": "string",
         "nama": "string",
         "nim": "string",
-        "isActive": "boolean"
+        "status": "PENDING | ACTIVE | REJECTED | DISABLED",
+        "rejectedAt": "date | null",
+        "rejectedById": "string | null",
+        "rejectionReason": "string | null"
       }
     ]
   }
@@ -119,23 +125,42 @@ Authorization: Bearer <token>
   }
   ```
 
-### Update User Status
+### Update User Status (Approve)
 - **PUT** `/auth/changeStatus/:idUser`
 - **Auth Required**: Yes (Admin only)
-- **Description**: Activate a user account
+- **Description**: Approve a user account (`PENDING` → `ACTIVE`, or re-activate `DISABLED` → `ACTIVE`). Returns `409` if the account is already `ACTIVE` or `REJECTED`.
 - **URL Parameters**:
-  - `idUser`: User ID to activate
+  - `idUser`: User ID to approve
 - **Response**:
   ```json
   {
-    "message": "User <idUser> successfully updated!"
+    "message": "User <idUser> successfully updated!",
+    "data": { "idUser": "string", "status": "ACTIVE" }
+  }
+  ```
+
+### Reject User
+- **PUT** `/auth/reject/:idUser`
+- **Auth Required**: Yes (Admin only)
+- **Description**: Reject a pending user account (`PENDING` → `REJECTED`). Uses a conditional update (`WHERE status = 'PENDING'`); returns `409` if the account is already `ACTIVE` or `REJECTED`. Stores `rejectedAt`, `rejectedById`, and optional `rejectionReason`.
+- **Request Body** (optional):
+  ```json
+  {
+    "rejectionReason": "string (optional, max 1000 chars)"
+  }
+  ```
+- **Response**:
+  ```json
+  {
+    "message": "User <idUser> successfully rejected!",
+    "data": { "idUser": "string", "status": "REJECTED" }
   }
   ```
 
 ### Deactivate User
 - **PUT** `/auth/deactivate/:idUser`
 - **Auth Required**: Yes (Admin only)
-- **Description**: Set a user account to inactive (`isActive = false`). Inactive users cannot log in with password or Google.
+- **Description**: Set an active user account to `DISABLED`. Non-active users cannot log in with password or Google.
 - **URL Parameters**:
   - `idUser`: User ID to deactivate
 - **Response**:
@@ -144,7 +169,7 @@ Authorization: Bearer <token>
     "message": "User <idUser> successfully deactivated!",
     "data": {
       "idUser": "string",
-      "isActive": false
+      "status": "DISABLED"
     }
   }
   ```

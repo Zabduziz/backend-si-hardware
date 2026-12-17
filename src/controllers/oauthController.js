@@ -24,6 +24,7 @@ const ERROR_MESSAGES = {
     domain_not_allowed: 'Only unikom.ac.id accounts are allowed',
     account_conflict: 'This email is linked to a different Google account',
     account_inactive: 'This account is not activated yet',
+    account_rejected: 'This account has been rejected',
     oauth_failed: 'Google login failed'
 }
 
@@ -62,7 +63,7 @@ const findOrCreateUser = async (identity, email) => {
                 nama: identity.name || email.split('@')[0],
                 nim: null,
                 password: null,
-                isActive: false,
+                status: 'PENDING',
                 authProvider: 'google',
                 googleSub
             })
@@ -73,7 +74,13 @@ const findOrCreateUser = async (identity, email) => {
         }
     }
 
-    if (user.isActive === false) {
+    // Akun yang ditolak tidak boleh memicu pembuatan akun baru; lookup di atas sudah by email.
+    if (user.status === 'REJECTED') {
+        const error = new Error(ERROR_MESSAGES.account_rejected)
+        error.code = 'account_rejected'
+        throw error
+    }
+    if (user.status !== 'ACTIVE') {
         const error = new Error(ERROR_MESSAGES.account_inactive)
         error.code = 'account_inactive'
         throw error
@@ -163,6 +170,7 @@ const googleCallback = async (req, res) => {
     } catch (e) {
         if (e.code === 'account_conflict') return fail(res, config, 'account_conflict')
         if (e.code === 'account_inactive') return fail(res, config, 'account_inactive')
+        if (e.code === 'account_rejected') return fail(res, config, 'account_rejected')
         console.error('Google OAuth callback failed:', e.message)
         return fail(res, config, 'oauth_failed', 500)
     }

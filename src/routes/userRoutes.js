@@ -12,6 +12,7 @@ router.post('/registerAdmin', userController.addAdmin)
 
 router.get('/getAllUser', verifyToken, userController.getAllUsers)
 router.put('/changeStatus/:idUser', verifyToken, userController.updateStatus)
+router.put('/reject/:idUser', verifyToken, userController.rejectUser)
 router.put('/deactivate/:idUser', verifyToken, userController.deactivateUser)
 router.get('/infoProfile', verifyToken, userController.getInfo)
 

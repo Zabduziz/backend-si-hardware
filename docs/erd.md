@@ -35,7 +35,10 @@ erDiagram
         string password
         string authProvider
         string googleSub UK
-        boolean isActive
+        enum status "PENDING | ACTIVE | REJECTED | DISABLED"
+        date rejectedAt
+        string rejectedById FK
+        text rejectionReason
         date createdAt
         date updatedAt
     }

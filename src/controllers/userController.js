@@ -1,4 +1,5 @@
 const { userModel } = require('../models')
+const { Op } = require('sequelize')
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
 const { generateId } = require('../helper/idGenerator')
@@ -62,7 +63,9 @@ const register = async (req, res) => {
             email: email,
             nama: nama,
             nim: nim,
-            password: hashedPassword
+            password: hashedPassword,
+            status: 'PENDING',
+            authProvider: 'local'
         })
 
         const data = user.toJSON()
@@ -87,8 +90,17 @@ const login = async (req, res) => {
             where: { nim: nim }
         })
         if (!user) { return res.status(404).json({ message: "User not found!" }) }
-        const statusUser = user.isActive
-        if (statusUser === false) { return res.status(403).json({ message: "This account does not activated yet!" }) }
+        if (user.status === 'REJECTED') {
+            const body = { message: "This account has been rejected!" }
+            if (user.rejectionReason) body.rejectionReason = user.rejectionReason
+            return res.status(403).json(body)
+        }
+        if (user.status === 'PENDING') {
+            return res.status(403).json({ message: "This account does not activated yet!" })
+        }
+        if (user.status !== 'ACTIVE') {
+            return res.status(403).json({ message: "This account is not active!" })
+        }
 
         if (!user.password) {
             return res.status(403).json({ message: "This account uses Google login. Please sign in with Google." })
@@ -111,46 +123,124 @@ const login = async (req, res) => {
     }
 }
 
-// UPDATE STATUS FOR USER
+// APPROVE USER (ADMIN) — hanya transisi dari PENDING (atau DISABLED untuk re-activate)
 const updateStatus = async (req, res) => {
     const idUser = req.params.idUser
     if (!idUser) { return res.status(400).json({ message: "Please insert value in the field!" }) }
     const role = req.user.idRole
     if (role !== 'ADM') { return res.status(403).json({ message: "You are not Admin!" }) }
     try {
-        const user = await userModel.findOne({
-            where: { idUser: idUser }
-        })
-        if (!user) { return res.status(404).json({ message: "User not found!" }) }
-        if (user.isActive === false) {
-            user.isActive = true
+        const [affected] = await userModel.update(
+            {
+                status: 'ACTIVE',
+                rejectedAt: null,
+                rejectedById: null,
+                rejectionReason: null
+            },
+            {
+                where: {
+                    idUser,
+                    status: { [Op.in]: ['PENDING', 'DISABLED'] }
+                }
+            }
+        )
+        if (!affected) {
+            const user = await userModel.findOne({
+                where: { idUser },
+                attributes: ['idUser', 'status']
+            })
+            if (!user) { return res.status(404).json({ message: "User not found!" }) }
+            return res.status(409).json({
+                message: "User has already been processed or is not pending!",
+                status: user.status
+            })
         }
-        await user.save()
-        res.status(200).json({ message: `User ${user.idUser} successfully updated!` })
+        res.status(200).json({
+            message: `User ${idUser} successfully updated!`,
+            data: { idUser, status: 'ACTIVE' }
+        })
     } catch (e) {
         console.error(e.message)
         res.status(500).json({ message: e.message })
     }
 }
 
-// DEACTIVATE USER (ADMIN)
+// REJECT USER (ADMIN) — hanya dari PENDING, conditional update aman dari race/double-click
+const rejectUser = async (req, res) => {
+    const idUser = req.params.idUser
+    if (!idUser) { return res.status(400).json({ message: "Please insert value in the field!" }) }
+    const role = req.user.idRole
+    if (role !== 'ADM') { return res.status(403).json({ message: "You are not Admin!" }) }
+
+    const rawReason = req.body ? req.body.rejectionReason : undefined
+    if (rawReason !== undefined && rawReason !== null && typeof rawReason !== 'string') {
+        return res.status(400).json({ message: "rejectionReason must be a string!" })
+    }
+    const reason = typeof rawReason === 'string' ? rawReason.trim() : ''
+    if (reason.length > 1000) {
+        return res.status(400).json({ message: "rejectionReason maksimal 1000 karakter." })
+    }
+
+    try {
+        const [affected] = await userModel.update(
+            {
+                status: 'REJECTED',
+                rejectedAt: new Date(),
+                rejectedById: req.user.idUser,
+                rejectionReason: reason || null
+            },
+            {
+                where: { idUser, status: 'PENDING' }
+            }
+        )
+        if (!affected) {
+            const user = await userModel.findOne({
+                where: { idUser },
+                attributes: ['idUser', 'status']
+            })
+            if (!user) { return res.status(404).json({ message: "User not found!" }) }
+            return res.status(409).json({
+                message: "User has already been processed!",
+                status: user.status
+            })
+        }
+        res.status(200).json({
+            message: `User ${idUser} successfully rejected!`,
+            data: { idUser, status: 'REJECTED' }
+        })
+    } catch (e) {
+        console.error(e.message)
+        res.status(500).json({ message: e.message })
+    }
+}
+
+// DEACTIVATE USER (ADMIN) — ACTIVE -> DISABLED
 const deactivateUser = async (req, res) => {
     const idUser = req.params.idUser
     if (!idUser) { return res.status(400).json({ message: "Please insert value in the field!" }) }
     const role = req.user.idRole
     if (role !== 'ADM') { return res.status(403).json({ message: "You are not Admin!" }) }
     try {
-        const user = await userModel.findOne({
-            where: { idUser: idUser }
-        })
-        if (!user) { return res.status(404).json({ message: "User not found!" }) }
-        user.isActive = false
-        await user.save()
+        const [affected] = await userModel.update(
+            { status: 'DISABLED' },
+            { where: { idUser, status: 'ACTIVE' } }
+        )
+        if (!affected) {
+            const user = await userModel.findOne({
+                where: { idUser },
+                attributes: ['idUser', 'status']
+            })
+            if (!user) { return res.status(404).json({ message: "User not found!" }) }
+            return res.status(409).json({
+                message: "Only active users can be deactivated!",
+                status: user.status
+            })
+        }
         res.status(200).json({
-            message: `User ${user.idUser} successfully deactivated!`,
+            message: `User ${idUser} successfully deactivated!`,
             data: {
-                idUser: user.idUser,
-                isActive: user.isActive
+                idUser,
+                status: 'DISABLED'
             }
         })
     } catch (e) {
@@ -164,7 +254,7 @@ const getAllUsers = async (req, res) => {
     if (role !== 'ADM') { return res.status(403).json({ message: "You are not Admin!" }) }
     try {
         const allUsers = await userModel.findAll({
-            attributes: ['idUser', 'idRole', 'email', 'nama', 'nim', 'isActive'],
+            attributes: ['idUser', 'idRole', 'email', 'nama', 'nim', 'status', 'rejectedAt', 'rejectedById', 'rejectionReason'],
             order: [['createdAt', 'DESC'], ['idUser', 'DESC']]
         })
         res.status(200).json({
@@ -253,7 +343,8 @@ const addAdmin = async (req, res) => {
             email: email,
             nama: nama,
             nim: nim,
-            password: hashedPassword
+            password: hashedPassword,
+            status: 'PENDING'
         })
 
         const data = user.toJSON()
@@ -269,6 +360,7 @@ module.exports = {
     register,
     login,
     updateStatus,
+    rejectUser,
     deactivateUser,
     getAllUsers,
     getInfo,

@@ -53,10 +53,28 @@ module.exports = (sequelize, DataTypes) => {
             allowNull: true,
             unique: true
         },
-        isActive: {
-            type: DataTypes.BOOLEAN,
+        status: {
+            type: DataTypes.ENUM('PENDING', 'ACTIVE', 'REJECTED', 'DISABLED'),
             allowNull: false,
-            defaultValue: false
+            defaultValue: 'PENDING'
+        },
+        rejectedAt: {
+            type: DataTypes.DATE,
+            allowNull: true
+        },
+        rejectedById: {
+            type: DataTypes.STRING,
+            allowNull: true,
+            references: {
+                model: 'user-table',
+                key: 'idUser'
+            },
+            onDelete: 'SET NULL',
+            onUpdate: 'CASCADE'
+        },
+        rejectionReason: {
+            type: DataTypes.TEXT,
+            allowNull: true
         },
         createdAt: {
             type: DataTypes.DATE,

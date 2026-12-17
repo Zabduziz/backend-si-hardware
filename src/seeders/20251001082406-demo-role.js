@@ -24,7 +24,7 @@ module.exports = {
                 email: 'admin@gmail.com',
                 nim: '12345678',
                 password: hashedPassword,
-                isActive: true
+                status: 'ACTIVE'
             }, {
                 idUser: 'USR00002',
                 idRole: 'AST',
@@ -32,7 +32,7 @@ module.exports = {
                 email: 'asisten@gmail.com',
                 nim: '87654321',
                 password: hashedPassword,
-                isActive: true
+                status: 'ACTIVE'
             }
         ])
 
