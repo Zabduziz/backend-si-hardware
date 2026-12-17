@@ -6,14 +6,13 @@ const TELEGRAM_RETRY_DELAY_MS = 500
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const sendTelegramMessage = async (message) => {
-    const token = process.env.TELEGRAM_BOT_TOKEN
-    const chatId = process.env.TELEGRAM_CHAT_ID
-    if (!token || !chatId) {
-        console.warn('[telegram] TELEGRAM_BOT_TOKEN atau TELEGRAM_CHAT_ID belum diset; notifikasi dilewati')
-        return false
-    }
+// TELEGRAM_CHAT_ID bisa berisi satu ID atau beberapa ID dipisahkan koma.
+const getTelegramChatIds = () => {
+    const raw = process.env.TELEGRAM_CHAT_ID ?? ''
+    return raw.split(',').map((id) => id.trim()).filter(Boolean)
+}
 
+const sendToChatId = async (token, chatId, message) => {
     for (let attempt = 1; attempt <= TELEGRAM_MAX_ATTEMPTS; attempt++) {
         const controller = new AbortController()
         const timer = setTimeout(() => controller.abort(), TELEGRAM_TIMEOUT_MS)
@@ -32,11 +31,11 @@ const sendTelegramMessage = async (message) => {
 
             const detail = await response.text().catch(() => '')
             const retryable = response.status === 429 || response.status >= 500
-            console.error(`[telegram] Gagal mengirim notifikasi (percobaan ${attempt}/${TELEGRAM_MAX_ATTEMPTS}): HTTP ${response.status} ${detail}`)
+            console.error(`[telegram] Gagal mengirim notifikasi ke ${chatId} (percobaan ${attempt}/${TELEGRAM_MAX_ATTEMPTS}): HTTP ${response.status} ${detail}`)
             if (!retryable) return false
         } catch (error) {
             const reason = error.cause?.code ?? error.message
-            console.error(`[telegram] Gagal mengirim notifikasi (percobaan ${attempt}/${TELEGRAM_MAX_ATTEMPTS}): ${reason}`)
+            console.error(`[telegram] Gagal mengirim notifikasi ke ${chatId} (percobaan ${attempt}/${TELEGRAM_MAX_ATTEMPTS}): ${reason}`)
         } finally {
             clearTimeout(timer)
         }
@@ -46,6 +45,20 @@ const sendTelegramMessage = async (message) => {
         }
     }
     return false
+}
+
+const sendTelegramMessage = async (message) => {
+    const token = process.env.TELEGRAM_BOT_TOKEN
+    const chatIds = getTelegramChatIds()
+    if (!token || chatIds.length === 0) {
+        console.warn('[telegram] TELEGRAM_BOT_TOKEN atau TELEGRAM_CHAT_ID belum diset; notifikasi dilewati')
+        return false
+    }
+
+    const results = await Promise.all(
+        chatIds.map((chatId) => sendToChatId(token, chatId, message))
+    )
+    return results.every(Boolean)
 }
 
 // Notifikasi laporan praktikum baru. Semua kegagalan (DB, jaringan, Telegram)
