@@ -820,6 +820,110 @@ Authorization: Bearer <token>
   }
   ```
 
+### Export Rekap Absensi ke Excel (Admin)
+- **GET** `/absen/export`
+- **Auth Required**: Yes (role `ADM` only)
+- **Description**: Mengunduh file Excel (`.xlsx`) rekap absensi seluruh asisten. Mendukung periode **bulanan** (default), **mingguan**, dan **tahunan** lewat query `jenisPeriode`.
+- **Query**:
+  - `jenisPeriode` (opsional): `bulanan` (default), `mingguan`, atau `tahunan` (case-insensitive).
+  - Jika `jenisPeriode=bulanan` (atau `jenisPeriode` tidak dikirim): `bulan` (1–12) & `tahun` (2020–2100). Jika keduanya kosong, default bulan berjalan WIB. Jika hanya salah satu diisi → `400`. Nama file tetap `rekap-absensi-YYYY-MM.xlsx`.
+  - Jika `jenisPeriode=mingguan`: `tanggal` (`YYYY-MM-DD`, opsional — tanggal apa saja dalam minggu target; default hari ini WIB). Server menormalkan ke **Senin–Minggu** pada minggu tersebut; hari kerja yang dihitung tetap Senin–Jumat (5 hari), sehingga minggu yang melintasi batas bulan/tahun tetap ditangani benar. Nama file `rekap-absensi-mingguan-YYYY-MM-DD-sd-YYYY-MM-DD.xlsx`.
+  - Jika `jenisPeriode=tahunan`: `tahun` (2020–2100, opsional — default tahun berjalan WIB). Nama file `rekap-absensi-tahunan-YYYY.xlsx`.
+  - Nilai `jenisPeriode` selain tiga pilihan di atas → `400`.
+- **Aturan hitung**:
+  - Hari kerja hanya **Senin–Jumat** (zona waktu WIB). Sabtu & Minggu tidak dihitung; hari libur nasional tidak dikecualikan.
+  - `Hadir` dan `Tidak Hadir` dihitung dari record dengan status tersebut pada hari kerja.
+  - `Tidak Diisi` = hari kerja dalam periode yang tidak memiliki record absen untuk asisten tersebut. Berlaku `Hadir + Tidak Hadir + Tidak Diisi = Total Hari Kerja`.
+  - Record absen pada Sabtu/Minggu **tidak** masuk hitungan hari kerja, tetapi tetap muncul di sheet `Data Absen` (kategori `Akhir Pekan`).
+  - Populasi baris Ringkasan: user `idRole = 'AST'` dengan `status = 'ACTIVE'`, ditambah user `AST` berstatus lain yang memiliki record absen pada periode tersebut.
+- **Response** (`200 OK`):
+  - `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
+  - `Content-Disposition: attachment; filename="..."`
+  - Isi workbook:
+    - **Bulanan / Mingguan** (3 sheet):
+      1. `Ringkasan` — tabel per asisten (`Hadir`, `Tidak Hadir`, `Tidak Diisi`, `% Hadir`, `Absen Akhir Pekan`, `Status Ringkas`) + baris `TOTAL`.
+      2. `Matriks Harian` — kode `H` (Hadir), `TH` (Tidak Hadir), `-` (Tidak Diisi) per tanggal kerja + total per orang.
+      3. `Data Absen` — seluruh record absen yang benar-benar ada pada periode (termasuk akhir pekan).
+    - **Tahunan** (14 sheet, tanpa matriks 261 kolom tanggal):
+      1. `Ringkasan` — kolom `Jan`–`Des` berisi **jumlah Hadir per bulan** ditambah total `Total Hari Kerja`, `Hadir`, `Tidak Hadir`, `Tidak Diisi`, `% Hadir`, `Absen Akhir Pekan`, dan baris `TOTAL`.
+      2. 12 tab bulan `Jan`–`Des` — matriks harian `H`/`TH`/`-` per tanggal kerja untuk masing-masing bulan (total di kolom kanan juga per bulan tersebut).
+      3. `Data Absen` — seluruh record absen setahun.
+- **Errors**:
+  - `400` — parameter periode tidak valid.
+  - `403` — tanpa token / token invalid, atau role bukan `ADM`.
+  - `500` — error saat query database atau generate workbook.
+- **Catatan frontend**: karena membutuhkan header `Authorization: Bearer <token>`, unduh memakai `fetch`/`axios` dengan `responseType: 'blob'`, lalu simpan lewat `URL.createObjectURL(blob)`. Jangan mengirim token lewat URL.
+
+### Detail Checklist Absensi 1 Asisten per Bulan
+- **GET** `/absen/detail/:idUser?bulan=12&tahun=2026`
+- **Auth Required**: Yes
+- **Role & akses**:
+  - `ADM` dapat memilih asisten siapa saja lewat `:idUser`.
+  - `AST` **hanya boleh** mengakses `:idUser` miliknya sendiri (sama dengan `req.user.idUser` dari token); jika meminta milik asisten lain → `403`. (`GET /absen/me` lama tetap tersedia seperti sebelumnya.)
+- **Query**: `bulan` & `tahun` (aturan sama dengan rekap bulanan; default bulan berjalan WIB jika keduanya kosong).
+- **Aturan**: `hari` berisi **semua tanggal kalender dalam bulan** (1 sampai 28/30/31) lengkap dengan simbol ceklis, sehingga mudah divisualkan sebagai checklist oleh frontend. Hitungan `ringkasan` tetap hanya dari hari kerja Senin–Jumat (`adalahHariKerja: true`).
+- **Response** (`200`):
+  ```json
+  {
+    "message": "Detail absensi asisten berhasil diambil.",
+    "data": {
+      "asisten": { "idUser": "USR00002", "nama": "Assistant", "nim": "87654321" },
+      "periode": { "bulan": 12, "tahun": 2026, "awal": "2026-12-01", "akhirExclusive": "2027-01-01" },
+      "ringkasan": {
+        "totalHariKerja": 23,
+        "jumlahHadir": 8,
+        "jumlahTidakHadir": 1,
+        "jumlahTidakDiisi": 14,
+        "jumlahAkhirPekan": 1,
+        "persentaseHadir": 0.34782608695652173
+      },
+      "hari": [
+        {
+          "tanggal": "2026-12-13",
+          "hari": "Minggu",
+          "adalahHariKerja": false,
+          "status": "Akhir Pekan",
+          "simbol": "✓",
+          "kode": "-",
+          "jamAbsenWib": "09:12",
+          "keterangan": "Akhir pekan (tidak dihitung) • Hadir: Piket lab",
+          "absen": { "status": "Hadir", "deskripsi": "Piket lab", "waktuAbsen": "2026-12-13T02:12:00.000Z" }
+        },
+        {
+          "tanggal": "2026-12-14",
+          "hari": "Senin",
+          "adalahHariKerja": true,
+          "status": "Hadir",
+          "simbol": "✓",
+          "kode": "H",
+          "jamAbsenWib": "08:05",
+          "keterangan": "Merapikan lab R.609",
+          "absen": { "status": "Hadir", "deskripsi": "Merapikan lab R.609", "waktuAbsen": "2026-12-14T01:05:00.000Z" }
+        }
+      ]
+    }
+  }
+  ```
+  - `simbol`: `✓` (Hadir), `✗` (Tidak Hadir), `-` (Tidak Diisi / akhir pekan tanpa record). Pada akhir pekan dengan record, `simbol` mengikuti status record dan `status` tetap `"Akhir Pekan"` agar jelas tidak dihitung ke ringkasan.
+  - `kode`: `H` / `TH` / `-` (praktis untuk pewarnaan matriks frontend).
+- **Errors**:
+  - `400` — `bulan`/`tahun` tidak valid, atau `idUser` yang dipilih adalah user non-asisten (`User yang dipilih bukan Assistant!`).
+  - `403` — tanpa token / token invalid, atau `AST` mengakses `:idUser` milik orang lain.
+  - `404` — `idUser` tidak ditemukan di database.
+
+### Export Checklist Absensi 1 Asisten per Bulan ke Excel
+- **GET** `/absen/export/:idUser?bulan=12&tahun=2026`
+- **Auth Required**: Yes
+- **Role & akses**: sama persis dengan `GET /absen/detail/:idUser` (`ADM` bebas memilih asisten; `AST` hanya boleh `:idUser` milik sendiri, selain itu `403`).
+- **Response** (`200 OK`):
+  - `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
+  - `Content-Disposition: attachment; filename="detail-absensi-<idUser>-<YYYY>-<MM>.xlsx"`
+  - Workbook 1 sheet `Checklist Bulanan` (siap cetak 1 halaman **A4 portrait**):
+    - Blok identitas (Nama Asisten, NIM, Periode + jumlah hari kerja).
+    - Strip ringkasan berwarna (`Hadir`, `Tidak Hadir`, `Tidak Diisi`) dan `% Hadir` hari kerja.
+    - Tabel seluruh tanggal 1 sampai akhir bulan dengan kolom `Tanggal`, `Hari`, `Ceklis` (`✓` hijau / `✗` merah muda / `-` kuning), `Status`, `Jam Absen (WIB)`, dan `Keterangan / Deskripsi`. Baris Sabtu/Minggu diberi latar abu-abu.
+- **Errors**: sama dengan `GET /absen/detail/:idUser` (`400`, `403`, `404`).
+
 ---
 
 ## BAP (Payroll Report) Endpoints
