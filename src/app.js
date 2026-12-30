@@ -23,6 +23,7 @@ const barangRoutes = require('./routes/barangRoutes')
 const ruangLabRoutes = require('./routes/ruangLabRoutes')
 const absenRoutes = require('./routes/absenRoutes')
 const bapRoutes = require('./routes/bapRoutes')
+const jadwalAsistenRoutes = require('./routes/jadwalAsistenRoutes')
 
 app.use(cors())
 app.use(bodyParser.json())
@@ -53,6 +54,9 @@ app.use('/absen', absenRoutes)
 
 // BAP GAJI (laporan approved)
 app.use('/bap', bapRoutes)
+
+// JADWAL ASISTEN
+app.use('/jadwalAsisten', jadwalAsistenRoutes)
 
 // DOSEN
 app.use('/dosen', dosenRoutes)

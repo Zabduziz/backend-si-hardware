@@ -1256,6 +1256,70 @@ BAP uses approved activity reports as its only source: a report with `status_app
 
 ---
 
+## Jadwal Asisten Endpoints
+
+### Get Active Assistant Schedule Image
+- **GET** `/jadwalAsisten`
+- **Auth Required**: Yes (`AST` and `ADM`)
+- **Description**: Get the latest uploaded assistant schedule image. Returns `data: null` (HTTP `200`) if no schedule has been uploaded yet so the FE can show an empty state. The image file itself is served statically from `/uploads/jadwal/...` (no auth header needed by `<img>`), and each upload generates a unique filename so the URL changes when the schedule is replaced.
+- **Response (has schedule)**:
+  ```json
+  {
+    "message": "Jadwal asisten berhasil diambil",
+    "data": {
+      "idJadwal": 1,
+      "gambar": "uploads/jadwal/uuid-file.png",
+      "imageUrl": "http://localhost:3000/uploads/jadwal/uuid-file.png",
+      "uploadedAt": "date",
+      "uploader": {
+        "idUser": "string",
+        "nama": "string"
+      }
+    }
+  }
+  ```
+  `uploader` can be `null` if the uploading user account has been deleted.
+- **Response (no schedule yet)**:
+  ```json
+  {
+    "message": "Jadwal asisten belum tersedia",
+    "data": null
+  }
+  ```
+
+### Upload Assistant Schedule Image
+- **POST** `/jadwalAsisten`
+- **Auth Required**: Yes (Admin only — `ADM`)
+- **Description**: Upload a new schedule image. Creates a new row in `jadwal-asisten-table`; the newest row becomes the active schedule returned by `GET /jadwalAsisten`. Older rows/files are kept (no `isActive` flag needed). Token and role checks run before multer, so unauthorized requests never write files to disk.
+- **Content-Type**: `multipart/form-data`
+- **Form Data**:
+  ```json
+  {
+    "gambar": "file (image: JPG, PNG, or WEBP; max 5 MB)"
+  }
+  ```
+- **Response**: `201 Created` — same `data` structure as `GET /jadwalAsisten` (the newly created schedule).
+  ```json
+  {
+    "message": "Jadwal asisten berhasil diupload",
+    "data": {
+      "idJadwal": 2,
+      "gambar": "uploads/jadwal/uuid-file-baru.jpg",
+      "imageUrl": "http://localhost:3000/uploads/jadwal/uuid-file-baru.jpg",
+      "uploadedAt": "date",
+      "uploader": {
+        "idUser": "string",
+        "nama": "string"
+      }
+    }
+  }
+  ```
+- **Error Responses**:
+  - `400 Bad Request`: Missing `gambar` field, non-image mimetype (only JPG/PNG/WEBP allowed), file > 5 MB, or more than 1 file.
+  - `403 Forbidden`: Missing/invalid token, or non-`ADM` role.
+
+---
+
 ## Health Check Endpoint
 
 ### Health Check

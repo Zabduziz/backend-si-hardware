@@ -6,6 +6,7 @@ Sumber: `src/models/*.js` (Sequelize). Nama entity di diagram = nama tabel fisik
 erDiagram
     ROLE_TABLE ||--o{ USER_TABLE : "dimiliki oleh"
     USER_TABLE ||--o{ ABSEN_TABLE : "mencatat"
+    USER_TABLE ||--o{ JADWALASISTEN_TABLE : "mengupload"
     USER_TABLE ||--o{ HISTORYKEGIATAN_TABLE : "membuat"
     TIPEPRAKTIKUM_TABLE ||--o{ HISTORYKEGIATAN_TABLE : "jenis"
     RUANGLAB_TABLE ||--o{ HISTORYKEGIATAN_TABLE : "dilaksanakan di"
@@ -144,6 +145,14 @@ erDiagram
         date createdAt
         date updatedAt
     }
+
+    JADWALASISTEN_TABLE {
+        int idJadwal PK
+        string gambarPath
+        string uploadedBy FK "nullable"
+        date createdAt
+        date updatedAt
+    }
 ```
 
 ## Pemetaan model → tabel
@@ -162,6 +171,7 @@ erDiagram
 | `kelasModel` | `kelas-table` | `idKelas` (STRING) |
 | `kelasDosenModel` | `kelasdosen-table` | `idKelasDosen` (INTEGER, auto increment) |
 | `tipePraktikumModel` | `tipepraktikum-table` | `idPraktikum` (STRING) |
+| `jadwalAsistenModel` | `jadwal-asisten-table` | `idJadwal` (INTEGER, auto increment) |
 
 ## Catatan relasi
 
@@ -173,3 +183,4 @@ erDiagram
 - `historykegiatan-table.idKelasDosen` nullable: baris lama (arsip) tidak punya periode. FK memakai `ON DELETE RESTRICT` agar riwayat BAP tidak ikut terhapus saat assignment kelas-dosen dihapus.
 - `historykegiatan-table.approvedBy` → `user-table` dengan `ON DELETE SET NULL`; diisi server saat approve.
 - `userModel.nim` dan `googleSub` nullable, tetapi unik; `password` nullable untuk user hasil login Google (`authProvider`).
+- `jadwal-asisten-table` menyimpan riwayat upload gambar jadwal asisten tanpa relasi ke periode/jadwal akademik. Jadwal aktif adalah baris terbaru (`createdAt`/`idJadwal` terbesar); `uploadedBy` memakai `ON DELETE SET NULL`. File gambar disimpan di `public/uploads/jadwal/` dan dilayani lewat `express.static`.
