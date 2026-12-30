@@ -4,7 +4,7 @@ A RESTful API backend for managing computer hardware laboratories, inventory, an
 
 ## Tech Stack
 
-* **Runtime:** Node.js (v20)
+* **Runtime:** Node.js (v22 LTS)
 * **Framework:** Express.js
 * **Database:** PostgreSQL
 * **ORM:** Sequelize
@@ -14,9 +14,9 @@ A RESTful API backend for managing computer hardware laboratories, inventory, an
 ## Prerequisites
 
 Before you start, make sure you have these installed:
-* [Node.js](https://nodejs.org/) (v20+ recommended)
+* [Node.js](https://nodejs.org/) (v22+ recommended)
 * [PostgreSQL](https://www.postgresql.org/)
-* [Docker](https://www.docker.com/) (Optional, if you want to containerize)
+* [Docker](https://www.docker.com/) or [Podman](https://podman.io/) (Optional, if you want to containerize)
 
 ## Installation & Setup
 
@@ -55,13 +55,50 @@ node src/app.js
 ```
 
 ## Docker
-You can run this porject using docker with this command:
-```bash
-docker build -t backend-si-hardware .
-```
-```bash
-docker run -p 3000:3000 backend-si-hardware
-```
+This also works with Podman (`podman build` / `podman run`); both Docker and Podman read `.dockerignore`. Secrets in `.env` and local `node_modules` are never copied into the image, and the app runs as the non-root `node` user.
+
+1. **Prepare environment variables**
+   This backend selects Sequelize settings via `NODE_ENV` (see `src/config/config.js`). With `-e NODE_ENV=production` (passed explicitly so it overrides `NODE_ENV=development` from `.env`), it uses `DB_DATABASE_PRODUCTION`. Make sure `DB_DATABASE_PRODUCTION` is set in `.env` (for example `DB_DATABASE_PRODUCTION=db_hardware`).
+
+   Also check `DB_HOST`: inside a container, `localhost` / `127.0.0.1` refers to the container itself, not your machine.
+
+2. **Build the image**
+   ```bash
+   docker build -t backend-si-hardware .
+   ```
+   With Podman, pass `--format docker` so `HEALTHCHECK` is preserved (Podman's default OCI format ignores it):
+   ```bash
+   podman build --format docker -t backend-si-hardware .
+   ```
+
+3. **Run the container**
+   If PostgreSQL is running on your host machine:
+   ```bash
+   docker run -d --name backend-si-hardware \
+     --init \
+     -p 3000:3000 \
+     --env-file .env \
+     -e NODE_ENV=production \
+     --add-host host.containers.internal:host-gateway \
+     -e DB_HOST=host.containers.internal \
+     -v si-hardware-uploads:/usr/src/app/public/uploads \
+     backend-si-hardware
+   ```
+   `--init` runs a tiny init process as PID 1 so `docker stop` / `podman stop` SIGTERM is forwarded to Node (without it, Node as PID 1 ignores SIGTERM and gets SIGKILLed after the stop timeout).
+   If PostgreSQL runs in another container on a shared network, use `--network <network-name>` and `-e DB_HOST=<postgres-hostname>` instead of `DB_HOST=host.containers.internal`.
+
+   Uploaded files are stored in `public/uploads` inside the container and persisted via the `si-hardware-uploads` volume.
+
+4. **Run database migrations (once per schema change)**
+   ```bash
+   docker exec backend-si-hardware sh -c "cd src && npx sequelize-cli db:migrate"
+   ```
+
+5. **Check logs and health status**
+   ```bash
+   docker logs -f backend-si-hardware
+   docker inspect --format '{{.State.Health.Status}}' backend-si-hardware
+   ```
 
 ## License
 This project is licensed under the MIT License.

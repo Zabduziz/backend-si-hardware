@@ -1,7 +1,0 @@
-.git
-.env
-.idea
-.vscode
-node_modules
-storage
-*.log
